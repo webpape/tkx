@@ -2,9 +2,9 @@
 name: tkx
 description: >-
   Reduce LLM input and output tokens with the `tkx` CLI. Activate when reading large JSON/API payloads,
-  noisy logs, or large source files across the top 10 languages (TS/JS, Python, Java, C#, C/C++, Go,
-  Rust, PHP, SQL), editing single symbols, verifying code with compact errors, or generating models,
-  table-driven unit tests, and CRUD API routes.
+  noisy logs, or large source files across the top 10 languages + Vue/React/Angular (TS/JS/TSX, Vue,
+  Python, Java, C#, C/C++, Go, Rust, PHP, SQL), editing single symbols, verifying code with compact
+  errors, or generating models, table-driven unit tests, and CRUD API routes.
 ---
 
 # TKX: Quick Reference

@@ -15,7 +15,7 @@
 - `tkx skills install [dir] [--global] [--claude]`
 
 ## Supported Languages
-TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL.
+TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL, Vue 3 (`.vue`), React (`.tsx`/`.jsx` HOCs), Angular (decorators + `.component.html`), plus Express routes & Pinia stores.
 
 ## Benchmarks & Examples
 - [docs/BENCHMARK.md](docs/BENCHMARK.md) — End-to-end `o200k_base` benchmark across 7 languages (creation, reading, JSON/logs, 3 follow-up edits, skill overhead included).

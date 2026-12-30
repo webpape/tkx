@@ -54,8 +54,8 @@ Missing:    ~ = omitted key, null = null, "" = empty string, nested obj/arr = JS
 Normalizes timestamps, UUIDs, hex addrs, request IDs, long numbers, durations.
 Groups identical lines with xN count; strips ANSI and vendor stack frames by default.
 Flags: --limit N (top patterns), --keep-time (retain first..last HH:MM:SS).`,
-    ast: `TKX AST — Top 10 languages (ts/tsx/js, py, java, cs, c, cpp, go, rs, php, sql)
-tkx outline <file|dir>       Signatures + line ranges (L12-L48), no function bodies
+    ast: `TKX AST — Top 10 languages + Vue, React, Angular (ts/tsx/js, py, java, cs, c, cpp, go, rs, php, sql, vue, .component.html)
+tkx outline <file|dir>       Signatures + line ranges (L12-L48); detects Express routes, Pinia stores, React HOCs, Angular decorators
 tkx read <file> <symbol>     Exact numbered lines for one symbol (e.g. OrderService.create)
 tkx patch <file> <symbol>    Replace/insert/delete a symbol via stdin or --in <f>
                              Flags: --mode replace|before|after|delete, --dry-run, --stats`,

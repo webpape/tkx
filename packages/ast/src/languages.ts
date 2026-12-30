@@ -10,7 +10,9 @@ export type SupportedLanguage =
   | 'go'
   | 'rust'
   | 'php'
-  | 'sql';
+  | 'sql'
+  | 'vue'
+  | 'angular_html';
 
 export const EXT_TO_LANG: Record<string, SupportedLanguage> = {
   '.ts': 'typescript',
@@ -37,6 +39,7 @@ export const EXT_TO_LANG: Record<string, SupportedLanguage> = {
   '.rs': 'rust',
   '.php': 'php',
   '.sql': 'sql',
+  '.vue': 'vue',
 };
 
 export const LANG_ALIAS: Record<string, SupportedLanguage> = {
@@ -62,6 +65,9 @@ export const LANG_ALIAS: Record<string, SupportedLanguage> = {
   rust: 'rust',
   php: 'php',
   sql: 'sql',
+  vue: 'vue',
+  angular_html: 'angular_html',
+  nghtml: 'angular_html',
 };
 
 export const SHORT_LANG: Record<SupportedLanguage, string> = {
@@ -77,12 +83,16 @@ export const SHORT_LANG: Record<SupportedLanguage, string> = {
   rust: 'rs',
   php: 'php',
   sql: 'sql',
+  vue: 'vue',
+  angular_html: 'ng-html',
 };
 
 export function detectLanguage(filePath: string, explicit?: string): SupportedLanguage | null {
   if (explicit) {
     return LANG_ALIAS[explicit.toLowerCase()] ?? null;
   }
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith('.component.html')) return 'angular_html';
   const dot = filePath.lastIndexOf('.');
   if (dot === -1) return null;
   const ext = filePath.slice(dot).toLowerCase();
@@ -90,6 +100,6 @@ export function detectLanguage(filePath: string, explicit?: string): SupportedLa
 }
 
 export function getWasmFileName(lang: SupportedLanguage): string | null {
-  if (lang === 'sql') return null;
+  if (lang === 'sql' || lang === 'vue' || lang === 'angular_html') return null;
   return `tree-sitter-${lang}.wasm`;
 }

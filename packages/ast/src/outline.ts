@@ -262,6 +262,105 @@ function findExportedCallables(
         ...range,
         children: [],
       });
+      continue;
+    }
+
+    // Detect Pinia stores & React HOC wrappers (memo, forwardRef, lazy, React.memo, React.forwardRef, React.lazy)
+    if (valueNode.type === 'call_expression') {
+      const fnNode = valueNode.childForFieldName('function');
+      const fnText = fnNode?.text ?? '';
+
+      if (
+        fnText === 'memo' ||
+        fnText === 'React.memo' ||
+        fnText === 'forwardRef' ||
+        fnText === 'React.forwardRef' ||
+        fnText === 'lazy' ||
+        fnText === 'React.lazy'
+      ) {
+        const name = collapseWs(nameNode.text);
+        const qualifiedName = parentQual ? `${parentQual}.${name}` : name;
+        const range = getOuterRange(declNode);
+        const prefix = declNode.parent?.type === 'export_statement' ? 'export ' : '';
+        const wrapper = fnText.replace(/^React\./, '');
+        symbols.push({
+          kind: 'component',
+          name,
+          qualifiedName,
+          signature: `${prefix}const ${name} = ${wrapper}(...)`,
+          ...range,
+          children: [],
+        });
+        continue;
+      }
+
+      if (fnText === 'defineStore') {
+        const name = collapseWs(nameNode.text);
+        const qualifiedName = parentQual ? `${parentQual}.${name}` : name;
+        const range = getOuterRange(declNode);
+        const args = valueNode.childForFieldName('arguments')?.namedChildren ?? [];
+        const idArg = args[0]?.text ?? '';
+        const implArg = args[1];
+        const children: SymbolEntry[] = [];
+
+        if (implArg && (implArg.type === 'arrow_function' || implArg.type === 'function_expression')) {
+          const body = implArg.childForFieldName('body');
+          if (body) {
+            for (const stmt of body.namedChildren) {
+              walkNode(stmt, source, 'typescript', qualifiedName, [], children);
+            }
+          }
+        } else if (implArg && implArg.type === 'object') {
+          for (const prop of implArg.namedChildren) {
+            if (prop.type !== 'pair') continue;
+            const key = prop.childForFieldName('key')?.text;
+            const val = prop.childForFieldName('value');
+            if ((key === 'actions' || key === 'getters') && val?.type === 'object') {
+              for (const member of val.namedChildren) {
+                if (member.type === 'method_definition') {
+                  const mName = member.childForFieldName('name')?.text;
+                  if (!mName) continue;
+                  const mSig = getSignature(member, source);
+                  const mRange = getOuterRange(member);
+                  children.push({
+                    kind: key === 'actions' ? 'method' : 'getter',
+                    name: mName,
+                    qualifiedName: `${qualifiedName}.${mName}`,
+                    signature: mSig,
+                    ...mRange,
+                    children: [],
+                  });
+                } else if (member.type === 'pair') {
+                  const mName = member.childForFieldName('key')?.text;
+                  const mVal = member.childForFieldName('value');
+                  if (!mName || !mVal) continue;
+                  if (mVal.type === 'arrow_function' || mVal.type === 'function_expression') {
+                    const mRange = getOuterRange(member);
+                    children.push({
+                      kind: key === 'actions' ? 'method' : 'getter',
+                      name: mName,
+                      qualifiedName: `${qualifiedName}.${mName}`,
+                      signature: `${mName}(...)`,
+                      ...mRange,
+                      children: [],
+                    });
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        const prefix = declNode.parent?.type === 'export_statement' ? 'export ' : '';
+        symbols.push({
+          kind: 'store',
+          name,
+          qualifiedName,
+          signature: `${prefix}store ${name}(${idArg})`,
+          ...range,
+          children,
+        });
+      }
     }
   }
 }
@@ -331,14 +430,39 @@ function walkNode(
         walkNode(child, source, lang, nextQual, imports, children);
       }
     }
+    const angularDecorators: string[] = [];
+    if (lang === 'typescript' || lang === 'tsx') {
+      const decNodes = node.namedChildren.filter((c) => c.type === 'decorator');
+      const parentDecs =
+        node.parent?.type === 'export_statement'
+          ? node.parent.namedChildren.filter((c) => c.type === 'decorator')
+          : [];
+      for (const dec of [...parentDecs, ...decNodes]) {
+        const m = /^@(Component|Injectable|Directive|Pipe|NgModule)\b/.exec(dec.text);
+        if (!m) continue;
+        const decKind = m[1];
+        const sel = dec.text.match(/\bselector\s*:\s*['"]([^'"]+)['"]/)?.[1];
+        const pipeName = dec.text.match(/\bname\s*:\s*['"]([^'"]+)['"]/)?.[1];
+        const standalone = /\bstandalone\s*:\s*true\b/.test(dec.text) ? ' standalone' : '';
+        const meta = sel ? ` "${sel}"` : pipeName ? ` "${pipeName}"` : '';
+        angularDecorators.push(`@${decKind}${meta}${standalone}`);
+      }
+    }
+
+    const baseSig =
+      node.parent?.type === 'export_statement' && !sig.startsWith('export ')
+        ? `export ${sig}`
+        : sig;
+    const finalSig =
+      angularDecorators.length > 0
+        ? `${angularDecorators.join(' ')} ${baseSig}`
+        : baseSig;
+
     symbols.push({
       kind: node.type.replace(/_(declaration|definition|specifier|item|spec)$/, ''),
       name: name || qualifiedName,
       qualifiedName,
-      signature:
-        node.parent?.type === 'export_statement' && !sig.startsWith('export ')
-          ? `export ${sig}`
-          : sig,
+      signature: finalSig,
       ...range,
       children,
     });
@@ -400,6 +524,46 @@ function walkNode(
   if (VAR_DECL_TYPES.has(node.type) && !parentQual) {
     findExportedCallables(node, source, parentQual, symbols);
     return;
+  }
+
+  // Also capture helper functions declared inside Pinia setup stores.
+  if (VAR_DECL_TYPES.has(node.type) && parentQual && (lang === 'typescript' || lang === 'tsx' || lang === 'javascript')) {
+    findExportedCallables(node, source, parentQual, symbols);
+    return;
+  }
+
+  // Detect Express/Router/Hono route registrations: `app.get('/path', ...)`
+  if (
+    node.type === 'expression_statement' &&
+    (lang === 'javascript' || lang === 'typescript' || lang === 'tsx')
+  ) {
+    const call = node.namedChildren[0];
+    if (call && call.type === 'call_expression') {
+      const fn = call.childForFieldName('function');
+      if (fn && fn.type === 'member_expression') {
+        const methodProp = fn.childForFieldName('property')?.text?.toLowerCase();
+        if (methodProp && ['get', 'post', 'put', 'patch', 'delete', 'all'].includes(methodProp)) {
+          const args = call.childForFieldName('arguments')?.namedChildren ?? [];
+          const firstArg = args[0];
+          if (firstArg && (firstArg.type === 'string' || firstArg.type === 'template_string')) {
+            const routePath = firstArg.text.replace(/^['"`]|['"`]$/g, '');
+            if (routePath.startsWith('/')) {
+              const range = getOuterRange(node);
+              const label = `${methodProp.toUpperCase()} ${routePath}`;
+              symbols.push({
+                kind: 'route',
+                name: label,
+                qualifiedName: label,
+                signature: label,
+                ...range,
+                children: [],
+              });
+              return;
+            }
+          }
+        }
+      }
+    }
   }
 
   // Recurse through transparent wrappers (export_statement, decorated_definition, program, etc.)
@@ -499,6 +663,108 @@ function formatOutline(
   return lines.join('\n');
 }
 
+function offsetSymbolLines(entries: SymbolEntry[], lineOffset: number, byteOffset: number): SymbolEntry[] {
+  return entries.map((e) => ({
+    ...e,
+    startLine: e.startLine + lineOffset,
+    endLine: e.endLine + lineOffset,
+    startIndex: e.startIndex + byteOffset,
+    endIndex: e.endIndex + byteOffset,
+    children: offsetSymbolLines(e.children, lineOffset, byteOffset),
+  }));
+}
+
+async function outlineVue(source: string, file: string): Promise<OutlineResult> {
+  const totalLines = countLines(source);
+  const imports: string[] = [];
+  const symbols: SymbolEntry[] = [];
+
+  const lineOfIndex = (idx: number): number => {
+    let line = 1;
+    for (let i = 0; i < idx && i < source.length; i++) {
+      if (source.charCodeAt(i) === 10) line++;
+    }
+    return line;
+  };
+  const sections: string[] = [];
+
+  // Capture top-level <template> span safely (handles nested <template v-if> inside SFC).
+  const tplOpenMatch = /^<template\b[^>]*>/im.exec(source);
+  const tplCloseIdx = source.lastIndexOf('</template>');
+  if (tplOpenMatch && tplCloseIdx > tplOpenMatch.index) {
+    sections.push(
+      `template L${lineOfIndex(tplOpenMatch.index)}-L${lineOfIndex(tplCloseIdx + '</template>'.length - 1)}`
+    );
+  }
+
+  // Match top-level SFC <script> and <style> blocks.
+  const blockRe = /^<(script|style)\b([^>]*)>([\s\S]*?)^<\/\1>/gim;
+  let m: RegExpExecArray | null;
+
+  while ((m = blockRe.exec(source)) !== null) {
+    const tag = m[1].toLowerCase();
+    const attrs = m[2] ?? '';
+    const inner = m[3] ?? '';
+    const blockStartLine = lineOfIndex(m.index);
+    const blockEndLine = lineOfIndex(m.index + m[0].length - 1);
+
+    if (tag === 'style') {
+      const scoped = /\bscoped\b/.test(attrs) ? ' scoped' : '';
+      sections.push(`style${scoped} L${blockStartLine}-L${blockEndLine}`);
+      continue;
+    }
+
+    // <script> or <script setup lang="ts">
+    const innerStartIdx = m.index + m[0].indexOf('>') + 1;
+    const innerStartLine = lineOfIndex(innerStartIdx);
+    const isTs = /\blang\s*=\s*["']tsx?["']/i.test(attrs);
+    const isTsx = /\blang\s*=\s*["']tsx["']/i.test(attrs);
+    const scriptLang: SupportedLanguage = isTsx ? 'tsx' : isTs ? 'typescript' : 'javascript';
+    const setupTag = /\bsetup\b/.test(attrs) ? ' setup' : '';
+    sections.push(`script${setupTag}${isTs ? ' ts' : ''} L${blockStartLine}-L${blockEndLine}`);
+
+    const parsed = await outlineSource(inner, scriptLang, file);
+    imports.push(...parsed.imports);
+    symbols.push(...offsetSymbolLines(parsed.symbols, innerStartLine - 1, innerStartIdx));
+  }
+
+  const header = `# ${file} (vue, ${totalLines}L)`;
+  const lines = [header];
+  if (sections.length > 0) lines.push(`sfc: ${sections.join(' · ')}`);
+  if (imports.length > 0) {
+    const unique = Array.from(new Set(imports));
+    const shown = unique.slice(0, 8).join(', ');
+    const more = unique.length > 8 ? `, +${unique.length - 8}` : '';
+    lines.push(`imports: ${imports.length} (${shown}${more})`);
+  }
+  lines.push(...formatSymbolLines(symbols));
+
+  return { file, language: 'vue', totalLines, imports, symbols, formatted: lines.join('\n') };
+}
+
+function outlineAngularHtml(source: string, file: string): OutlineResult {
+  const lines = source.split(/\r?\n/);
+  const symbols: SymbolEntry[] = [];
+  const tags = new Set<string>();
+  let controlBlocks = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/@(?:if|else|for|switch|defer)\b/.test(line)) controlBlocks++;
+    const tagMatches = line.matchAll(/<((?:app|mat|nz|p)-[a-z0-9-]+)\b/gi);
+    for (const m of tagMatches) tags.add(m[1].toLowerCase());
+  }
+
+  const out: string[] = [`# ${file} (ng-html, ${lines.length}L)`];
+  if (tags.size > 0) out.push(`components: ${Array.from(tags).slice(0, 12).join(', ')}`);
+  if (controlBlocks > 0) out.push(`control-flow: ${controlBlocks} block(s) (@if/@for/@switch/@defer)`);
+  const events = Array.from(source.matchAll(/\(([a-zA-Z0-9._-]+)\)\s*=/g)).map((m) => `(${m[1]})`);
+  const uniqueEvents = Array.from(new Set(events)).slice(0, 10);
+  if (uniqueEvents.length > 0) out.push(`events: ${uniqueEvents.join(', ')}`);
+
+  return { file, language: 'angular_html', totalLines: lines.length, imports: [], symbols, formatted: out.join('\n') };
+}
+
 export async function outlineSource(
   source: string,
   lang: SupportedLanguage,
@@ -506,6 +772,12 @@ export async function outlineSource(
 ): Promise<OutlineResult> {
   if (lang === 'sql') {
     return outlineSql(source, file);
+  }
+  if (lang === 'vue') {
+    return outlineVue(source, file);
+  }
+  if (lang === 'angular_html') {
+    return outlineAngularHtml(source, file);
   }
 
   const tree = await parseSource(source, lang);

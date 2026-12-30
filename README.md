@@ -6,7 +6,7 @@ Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired 
 
 - **Lossless JSON compression (`pack` / `unpack`)**: turns repeated JSON object arrays into compact CSV-like `@tkx:v1` tables (and supports nested `@t(N)[...]` tables inside JSON API responses). Automatically falls back to minified JSON if packing doesn't save real `o200k_base` tokens.
 - **Lossy log deduplication (`pack --mode logs`)**: strips ANSI codes, normalizes timestamps/UUIDs/hex/request IDs/durations, drops noisy vendor stack frames, and groups duplicates (`x42 ...`).
-- **AST `outline`, `read` & `patch` (Top 10+ languages)**: powered by pure-WASM `web-tree-sitter` (zero native builds) for TypeScript/TSX, JavaScript, Python, Java, C#, C, C++, Go, Rust, PHP, plus SQL DDL outlining. Edit a single symbol without repeating surrounding file context.
+- **AST `outline`, `read` & `patch` (Top 10+ languages + Vue / React / Angular)**: powered by pure-WASM `web-tree-sitter` (zero native builds) for TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL DDL, **Vue 3 SFCs (`.vue`)**, **React (`memo`, `forwardRef`, `lazy`)**, **Angular (`@Component`/`@Injectable`/`.component.html`)**, plus **Express routes** and **Pinia stores**. Edit a single symbol without repeating surrounding file context.
 - **Cross-language generators (`gen model|test|api`)**:
   - `gen model`: one compact schema → idiomatic code across 11 targets (`ts` / `--variant zod`, `js` JSDoc, `py` Pydantic / `--variant dataclass`, `java` record, `cs` sealed record, `go` struct, `rs` serde struct, `php` readonly class, `sql` DDL, `c` struct, `cpp` struct).
   - `gen test`: compact `args => expected` tables → Vitest, pytest, Go `t.Run`, PHPUnit, JUnit 5, xUnit, Rust, C/C++.
