@@ -1,7 +1,7 @@
-# tkx — Cut LLM Coding Tokens by 60–96%
+# tkx: Cut LLM Coding Tokens by 60-96%
 
 **The universal CLI + Agent Skill that shrinks both what AI agents *read* and what they *write*.**  
-Lossless tabular JSON, log deduplication, cached AST outlines & surgical symbol edits across **10+ languages + Vue, React & Angular**, cross-language code generators (`model`, `test`, `api`), and 1-line compiler errors — measured with real `o200k_base` BPE tokens.
+Lossless tabular JSON, log deduplication, cached AST outlines & surgical symbol edits across **10+ languages + Vue, React & Angular**, cross-language code generators (`model`, `test`, `api`), and 1-line compiler errors, measured with real `o200k_base` BPE tokens.
 
 > **60–67% fewer tokens end-to-end** · **-95.8% on a 174-file production repo** · **~3× faster with local cache** · **Pure WASM, zero native builds**
 
