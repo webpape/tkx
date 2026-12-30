@@ -13,7 +13,10 @@ Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired 
   - `gen api`: `Order /api/orders CRUD auth` → Express, FastAPI, Go `ServeMux`, Laravel, Spring, ASP.NET Minimal API, Axum.
 - **Compact error bridge (`check`)**: runs native checkers (`tsc`, `node --check`, `ruff`/`py_compile`, `go vet`, `cargo check`, `php -l`, `cc`, `c++`, `javac`, `dotnet build`) and emits deduplicated 1-line-per-error output.
 - **Real BPE benchmarks (`bench`)**: measures exact token counts with `gpt-tokenizer` (`o200k_base` / `cl100k_base`).
+- **Persistent AST cache (`cache`)**: caches outlines and `o200k_base` source token counts in `~/.cache/tkx/outline-cache.json` (~3x faster warm scans on large repos).
 - **Agent Skill (`skills/tkx/SKILL.md`)**: ultra-compact guide installable via `tkx skills install [dir] [--global] [--claude]`.
+
+> Full internals, cache behavior, `.gitignore` rules, safety on existing code, and spec syntax: **[docs/GUIDE.md](docs/GUIDE.md)**.
 
 ## Real-world benchmark (`Orders API`, 7 languages, `o200k_base`)
 
@@ -97,6 +100,7 @@ tkx pack app.log --mode logs --limit 30 --stats
 
 # Inspect file, folder, or only git-changed files (respects .gitignore, cached locally)
 tkx outline src/ --stats
+tkx outline src/ --no-cache      # bypass persistent AST cache
 tkx outline --changed
 tkx cache stats   # or: tkx cache clear
 

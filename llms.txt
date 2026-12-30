@@ -1,25 +1,27 @@
 # TKX — Token eXpression
 
-> Universal CLI & Agent Skill to reduce LLM input/output tokens: lossless tabular JSON (`pack`/`unpack`), log deduplication, `tree-sitter` AST `outline`/`read`/`patch` across the top 10+ languages, cross-language `gen model|test|api`, compact `check`, and real `o200k_base` BPE benchmarks.
+> Universal CLI & Agent Skill to reduce LLM input/output tokens: lossless tabular JSON (`pack`/`unpack`), log deduplication, cached `tree-sitter` AST `outline`/`read`/`patch` across 10+ languages + Vue/React/Angular, cross-language `gen model|test|api`, compact `check`, and real `o200k_base` BPE benchmarks.
+
+## Documentation
+- [docs/GUIDE.md](docs/GUIDE.md) — How `tkx` works, lossless vs lossy, persistent AST cache, `.gitignore` rules, safety on existing code, full specs & limitations.
+- [docs/BENCHMARK.md](docs/BENCHMARK.md) — End-to-end `o200k_base` benchmark across 7 languages (creation, reading, JSON/logs, 3 follow-up edits, skill overhead included).
+- [examples/medium-orders/PROMPT.md](examples/medium-orders/PROMPT.md) — Shared specification for the medium `Orders API` project.
 
 ## Commands
 - `tkx pack [file] [--mode auto|json|table|logs|text] [--stats] [--json]`
 - `tkx unpack [file] [--minify]`
-- `tkx outline <file|dir> [--lang <l>] [--stats] [--json]`
-- `tkx read <file> <symbol> [--lang <l>] [--json]`
+- `tkx outline <file|dir|--changed> [--lang <l>] [--max-files N] [--no-cache] [--stats] [--json]`
+- `tkx read <file> <sym1> [sym2 ...] [--lang <l>] [--json]`
 - `tkx patch <file> <symbol> [--mode replace|before|after|delete] [--in <f>] [--dry-run] [--stats]`
 - `tkx gen model|test|api [spec|file] --lang <l> [--variant <v>] [--out <file>] [--stats] [--json]`
 - `tkx check [file|dir] [--lang <l>] [--limit N] [--stats] [--json]`
+- `tkx cache [stats|clear] [--json]`
 - `tkx bench <file> [--mode auto|json|table|logs|outline] [--json]`
 - `tkx spec [table|logs|ast|gen|check]`
 - `tkx skills install [dir] [--global] [--claude]`
 
-## Supported Languages
-TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL, Vue 3 (`.vue`), React (`.tsx`/`.jsx` HOCs), Angular (decorators + `.component.html`), plus Express routes & Pinia stores.
-
-## Benchmarks & Examples
-- [docs/BENCHMARK.md](docs/BENCHMARK.md) — End-to-end `o200k_base` benchmark across 7 languages (creation, reading, JSON/logs, 3 follow-up edits, skill overhead included).
-- [examples/medium-orders/PROMPT.md](examples/medium-orders/PROMPT.md) — Shared specification for the medium `Orders API` project.
+## Supported Languages & Frameworks
+TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL, Vue 3 (`.vue` + `<template>` child components), React (HOCs: `memo`, `forwardRef`, `lazy`), Angular (decorators + `.component.html`), plus Express, Vue Router, FastAPI, Laravel routes & Pinia stores.
 
 ## Skill
 - [skills/tkx/SKILL.md](skills/tkx/SKILL.md)
