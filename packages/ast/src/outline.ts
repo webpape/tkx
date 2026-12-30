@@ -159,7 +159,7 @@ function getNodeName(node: Parser.SyntaxNode, lang: SupportedLanguage): string {
   return '';
 }
 
-function getSignature(node: Parser.SyntaxNode, source: string, maxLen = 140): string {
+function getSignature(node: Parser.SyntaxNode, source: string, maxLen = 90): string {
   const body = node.childForFieldName('body');
   let raw: string;
   if (body && body.startIndex > node.startIndex) {
@@ -168,8 +168,12 @@ function getSignature(node: Parser.SyntaxNode, source: string, maxLen = 140): st
     const firstNewline = node.text.indexOf('\n');
     raw = firstNewline === -1 ? node.text : node.text.slice(0, firstNewline);
   }
-  // Remove trailing block/assignment punctuation cleanly.
-  raw = collapseWs(raw).replace(/[\s{:;=]+$/, '');
+  // Remove trailing block/assignment punctuation and tighten inner paren/brace spaces.
+  raw = collapseWs(raw)
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/,\s+/g, ', ')
+    .replace(/[\s{:;=]+$/, '');
   if (raw.length > maxLen) raw = `${raw.slice(0, maxLen - 1)}…`;
   return raw;
 }
@@ -252,16 +256,51 @@ function findExportedCallables(
       const prefix = declNode.parent?.type === 'export_statement' ? 'export ' : '';
       const rawSig = collapseWs(
         `${prefix}const ${source.slice(child.startIndex, sigEnd)}`
-      ).replace(/[\s=>]+$/, '');
+      )
+        .replace(/\(\s+/g, '(')
+        .replace(/\s+\)/g, ')')
+        .replace(/[\s=>]+$/, '');
       const range = getOuterRange(declNode);
       symbols.push({
         kind: 'function',
         name,
         qualifiedName,
-        signature: rawSig.length > 140 ? `${rawSig.slice(0, 139)}…` : rawSig,
+        signature: rawSig.length > 90 ? `${rawSig.slice(0, 89)}…` : rawSig,
         ...range,
         children: [],
       });
+      continue;
+    }
+
+    // Detect Vue Router top-level `const routes = [{ path: '/foo', component: Bar }, ...]`
+    if (/routes/i.test(nameNode.text) && valueNode.type === 'array') {
+      for (const obj of valueNode.descendantsOfType('object')) {
+        let routePath = '';
+        let comp = '';
+        for (const pair of obj.namedChildren) {
+          if (pair.type !== 'pair') continue;
+          const k = pair.childForFieldName('key')?.text;
+          const v = pair.childForFieldName('value');
+          if (!k || !v) continue;
+          if (k === 'path' && (v.type === 'string' || v.type === 'template_string')) {
+            routePath = v.text.replace(/^['"`]|['"`]$/g, '');
+          } else if (k === 'component') {
+            comp = v.text.length > 32 ? `${v.text.slice(0, 31)}…` : v.text;
+          }
+        }
+        if (routePath && (routePath.startsWith('/') || comp)) {
+          const range = getOuterRange(obj);
+          const label = comp ? `route ${routePath} → ${comp}` : `route ${routePath}`;
+          symbols.push({
+            kind: 'route',
+            name: routePath,
+            qualifiedName: `route:${routePath}`,
+            signature: label,
+            ...range,
+            children: [],
+          });
+        }
+      }
       continue;
     }
 
@@ -291,6 +330,38 @@ function findExportedCallables(
           ...range,
           children: [],
         });
+        continue;
+      }
+
+      if (fnText === 'createRouter' || fnText === 'defineRoutes') {
+        const routeObjs = valueNode.descendantsOfType('object');
+        for (const obj of routeObjs) {
+          let routePath = '';
+          let comp = '';
+          for (const pair of obj.namedChildren) {
+            if (pair.type !== 'pair') continue;
+            const k = pair.childForFieldName('key')?.text;
+            const v = pair.childForFieldName('value');
+            if (!k || !v) continue;
+            if (k === 'path' && (v.type === 'string' || v.type === 'template_string')) {
+              routePath = v.text.replace(/^['"`]|['"`]$/g, '');
+            } else if (k === 'component') {
+              comp = v.text.length > 32 ? `${v.text.slice(0, 31)}…` : v.text;
+            }
+          }
+          if (routePath && (routePath.startsWith('/') || comp)) {
+            const range = getOuterRange(obj);
+            const label = comp ? `route ${routePath} → ${comp}` : `route ${routePath}`;
+            symbols.push({
+              kind: 'route',
+              name: routePath,
+              qualifiedName: `route:${routePath}`,
+              signature: label,
+              ...range,
+              children: [],
+            });
+          }
+        }
         continue;
       }
 
@@ -482,10 +553,20 @@ function walkNode(
         : parentQual
           ? `${parentQual}.${name}`
           : name;
+    const pythonRoutePrefix =
+      lang === 'python' && node.parent?.type === 'decorated_definition'
+        ? (() => {
+            const dec = node.parent.namedChildren.find(
+              (c) => c.type === 'decorator' && /\.(get|post|put|patch|delete|api_route)\s*\(/i.test(c.text)
+            );
+            if (!dec) return '';
+            const rm = /\.(get|post|put|patch|delete|api_route)\s*\(\s*['"]([^'"]+)['"]/i.exec(dec.text);
+            return rm ? `${rm[1].toUpperCase()} ${rm[2]} ` : '';
+          })()
+        : '';
+
     const finalSig =
-      node.parent?.type === 'export_statement' && !sig.startsWith('export ')
-        ? `export ${sig}`
-        : sig;
+      `${pythonRoutePrefix}${node.parent?.type === 'export_statement' && !sig.startsWith('export ') ? `export ${sig}` : sig}`;
     symbols.push({
       kind: node.type.includes('method')
         ? 'method'
@@ -506,10 +587,20 @@ function walkNode(
     const sig = getSignature(node, source);
     const range = getOuterRange(node);
     const qualifiedName = parentQual && name ? `${parentQual}.${name}` : name || sig;
+    const pythonRoutePrefix =
+      lang === 'python' && node.parent?.type === 'decorated_definition'
+        ? (() => {
+            const dec = node.parent.namedChildren.find(
+              (c) => c.type === 'decorator' && /\.(get|post|put|patch|delete|api_route)\s*\(/i.test(c.text)
+            );
+            if (!dec) return '';
+            const rm = /\.(get|post|put|patch|delete|api_route)\s*\(\s*['"]([^'"]+)['"]/i.exec(dec.text);
+            return rm ? `${rm[1].toUpperCase()} ${rm[2]} ` : '';
+          })()
+        : '';
+
     const finalSig =
-      node.parent?.type === 'export_statement' && !sig.startsWith('export ')
-        ? `export ${sig}`
-        : sig;
+      `${pythonRoutePrefix}${node.parent?.type === 'export_statement' && !sig.startsWith('export ') ? `export ${sig}` : sig}`;
     symbols.push({
       kind: 'type',
       name: name || qualifiedName,
@@ -563,6 +654,103 @@ function walkNode(
           }
         }
       }
+      // Detect Vue Router: `createRouter({ routes: [ { path: '/foo', component: Bar }, ... ] })`
+      if (fn && (fn.text === 'createRouter' || fn.text === 'defineRoutes')) {
+        const routeObjs = call.descendantsOfType('object');
+        let added = 0;
+        for (const obj of routeObjs) {
+          let routePath = '';
+          let comp = '';
+          for (const pair of obj.namedChildren) {
+            if (pair.type !== 'pair') continue;
+            const k = pair.childForFieldName('key')?.text;
+            const v = pair.childForFieldName('value');
+            if (!k || !v) continue;
+            if (k === 'path' && (v.type === 'string' || v.type === 'template_string')) {
+              routePath = v.text.replace(/^['"`]|['"`]$/g, '');
+            } else if (k === 'component') {
+              comp = v.text.length > 32 ? `${v.text.slice(0, 31)}…` : v.text;
+            }
+          }
+          if (routePath && (routePath.startsWith('/') || comp)) {
+            const range = getOuterRange(obj);
+            const label = comp ? `route ${routePath} → ${comp}` : `route ${routePath}`;
+            symbols.push({
+              kind: 'route',
+              name: routePath,
+              qualifiedName: `route:${routePath}`,
+              signature: label,
+              ...range,
+              children: [],
+            });
+            added++;
+          }
+        }
+        if (added > 0) return;
+      }
+    }
+  }
+
+  // Detect Vue Router top-level `const routes = [ { path: '/foo', component: Bar }, ... ]`
+  if (
+    (lang === 'typescript' || lang === 'javascript' || lang === 'tsx') &&
+    (node.type === 'lexical_declaration' || node.type === 'variable_declaration') &&
+    !parentQual
+  ) {
+    for (const declarator of node.namedChildren) {
+      if (declarator.type !== 'variable_declarator') continue;
+      const dName = declarator.childForFieldName('name')?.text ?? '';
+      const dVal = declarator.childForFieldName('value');
+      if (/routes/i.test(dName) && dVal?.type === 'array') {
+        let added = 0;
+        for (const obj of dVal.descendantsOfType('object')) {
+          let routePath = '';
+          let comp = '';
+          for (const pair of obj.namedChildren) {
+            if (pair.type !== 'pair') continue;
+            const k = pair.childForFieldName('key')?.text;
+            const v = pair.childForFieldName('value');
+            if (!k || !v) continue;
+            if (k === 'path' && (v.type === 'string' || v.type === 'template_string')) {
+              routePath = v.text.replace(/^['"`]|['"`]$/g, '');
+            } else if (k === 'component') {
+              comp = v.text.length > 32 ? `${v.text.slice(0, 31)}…` : v.text;
+            }
+          }
+          if (routePath && (routePath.startsWith('/') || comp)) {
+            const range = getOuterRange(obj);
+            const label = comp ? `route ${routePath} → ${comp}` : `route ${routePath}`;
+            symbols.push({
+              kind: 'route',
+              name: routePath,
+              qualifiedName: `route:${routePath}`,
+              signature: label,
+              ...range,
+              children: [],
+            });
+            added++;
+          }
+        }
+        if (added > 0) return;
+      }
+    }
+  }
+
+  // Detect Laravel PHP routes: `Route::get('/api/orders', [OrderController::class, 'index']);`
+  if (lang === 'php' && node.type === 'expression_statement') {
+    const m = /Route::(get|post|put|patch|delete|any|resource|apiResource)\s*\(\s*['"]([^'"]+)['"]/i.exec(node.text);
+    if (m) {
+      const range = getOuterRange(node);
+      const label = `${m[1].toUpperCase()} ${m[2]}`;
+      symbols.push({
+        kind: 'route',
+        name: label,
+        qualifiedName: label,
+        signature: label,
+        ...range,
+        children: [],
+      });
+      return;
     }
   }
 
@@ -691,10 +879,19 @@ async function outlineVue(source: string, file: string): Promise<OutlineResult> 
   // Capture top-level <template> span safely (handles nested <template v-if> inside SFC).
   const tplOpenMatch = /^<template\b[^>]*>/im.exec(source);
   const tplCloseIdx = source.lastIndexOf('</template>');
+  const templateComponents: string[] = [];
   if (tplOpenMatch && tplCloseIdx > tplOpenMatch.index) {
-    sections.push(
-      `template L${lineOfIndex(tplOpenMatch.index)}-L${lineOfIndex(tplCloseIdx + '</template>'.length - 1)}`
-    );
+    const tplEnd = tplCloseIdx + '</template>'.length - 1;
+    sections.push(`template L${lineOfIndex(tplOpenMatch.index)}-L${lineOfIndex(tplEnd)}`);
+    const tplInner = source.slice(tplOpenMatch.index + tplOpenMatch[0].length, tplCloseIdx);
+    const seen = new Set<string>();
+    for (const tm of tplInner.matchAll(/<([A-Z][A-Za-z0-9]+|[a-z]+-[a-z0-9-]+)\b/g)) {
+      const comp = tm[1];
+      if (!seen.has(comp)) {
+        seen.add(comp);
+        templateComponents.push(comp);
+      }
+    }
   }
 
   // Match top-level SFC <script> and <style> blocks.
@@ -731,6 +928,11 @@ async function outlineVue(source: string, file: string): Promise<OutlineResult> 
   const header = `# ${file} (vue, ${totalLines}L)`;
   const lines = [header];
   if (sections.length > 0) lines.push(`sfc: ${sections.join(' · ')}`);
+  if (templateComponents.length > 0) {
+    const shown = templateComponents.slice(0, 10).join(', ');
+    const more = templateComponents.length > 10 ? `, +${templateComponents.length - 10}` : '';
+    lines.push(`uses: ${shown}${more}`);
+  }
   if (imports.length > 0) {
     const unique = Array.from(new Set(imports));
     const shown = unique.slice(0, 8).join(', ');

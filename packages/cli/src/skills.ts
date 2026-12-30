@@ -55,10 +55,11 @@ Normalizes timestamps, UUIDs, hex addrs, request IDs, long numbers, durations.
 Groups identical lines with xN count; strips ANSI and vendor stack frames by default.
 Flags: --limit N (top patterns), --keep-time (retain first..last HH:MM:SS).`,
     ast: `TKX AST — Top 10 languages + Vue, React, Angular (ts/tsx/js, py, java, cs, c, cpp, go, rs, php, sql, vue, .component.html)
-tkx outline <file|dir>       Signatures + line ranges (L12-L48); detects Express routes, Pinia stores, React HOCs, Angular decorators
-tkx read <file> <symbol>     Exact numbered lines for one symbol (e.g. OrderService.create)
-tkx patch <file> <symbol>    Replace/insert/delete a symbol via stdin or --in <f>
-                             Flags: --mode replace|before|after|delete, --dry-run, --stats`,
+tkx outline <file|dir|--changed>  Signatures + line ranges; respects .gitignore (--max-files N)
+                                  Detects Express, Vue Router, FastAPI, Laravel, Pinia, React HOCs, Angular, Vue template uses
+tkx read <file> <sym1> [sym2...]  Exact numbered lines for 1+ symbols in a single parse pass
+tkx patch <file> <symbol>         Replace/insert/delete a symbol via stdin or --in <f>
+                                  Flags: --mode replace|before|after|delete, --dry-run, --stats`,
     gen: `TKX Gen — One compact spec -> idiomatic code across 10+ languages
 Model:   tkx gen model 'Order{id:int!,client:str!,amt:num!,status:"Paid"|"Pending"="Pending",note:str?}' --lang py
          Types: int, long, num, str, bool, date, datetime, uuid, json, T[], "A"|"B", ModelRef
@@ -84,8 +85,8 @@ Usage: tkx check [file|dir] [--lang <l>] [--limit 30] [--stats] [--json]`,
 Commands:
   tkx pack [file] [--mode auto|json|table|logs|text] [--stats] [--json]
   tkx unpack [file] [--minify]
-  tkx outline <file|dir> [--lang <l>] [--stats] [--json]
-  tkx read <file> <symbol> [--lang <l>] [--json]
+  tkx outline <file|dir|--changed> [--lang <l>] [--max-files N] [--stats] [--json]
+  tkx read <file> <sym1> [sym2...] [--lang <l>] [--json]
   tkx patch <file> <symbol> [--mode replace|before|after|delete] [--in <f>] [--dry-run] [--stats]
   tkx gen model|test|api [spec|file] --lang <l> [--variant <v>] [--out <file>] [--stats] [--json]
   tkx check [file|dir] [--lang <l>] [--limit N] [--stats] [--json]

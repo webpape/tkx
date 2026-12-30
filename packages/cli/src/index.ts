@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
   formatMetrics,
   measureSavings,
@@ -9,7 +10,7 @@ import {
   type PackMode,
   type TokenizerEncoding,
 } from '../../core/src/index.js';
-import { detectLanguage, outlineSource, patchSymbol, readSymbol, type PatchAction } from '../../ast/src/index.js';
+import { detectLanguage, outlineSource, patchSymbol, readSymbol, readSymbols, type PatchAction } from '../../ast/src/index.js';
 import {
   genApiFromSpec,
   genFromSpec,
@@ -68,7 +69,8 @@ function parseArgs(argv: string[]): ParsedArgs {
             key === 'encoding' ||
             key === 'in' ||
             key === 'out' ||
-            key === 'variant'
+            key === 'variant' ||
+            key === 'max-files'
           ) {
             flags[key] = next;
             i++;
@@ -109,10 +111,31 @@ function readInput(fileArg?: string): { content: string; label: string } {
   return { content: fs.readFileSync(abs, 'utf8'), label: fileArg };
 }
 
-function collectSourceFiles(target: string, maxFiles = 200): string[] {
+function collectSourceFiles(target: string, maxFiles = 500): string[] {
   const abs = path.resolve(target);
   const stat = fs.statSync(abs);
   if (stat.isFile()) return [target];
+
+  // Prefer `git ls-files` so nested .gitignore rules are respected faithfully.
+  const git = spawnSync(
+    'git',
+    ['ls-files', '--cached', '--others', '--exclude-standard', '--', target],
+    { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 }
+  );
+  if (git.status === 0 && git.stdout.trim()) {
+    const files: string[] = [];
+    const seen = new Set<string>();
+    for (const line of git.stdout.split(/\r?\n/)) {
+      const rel = line.trim();
+      if (!rel || seen.has(rel)) continue;
+      if (!fs.existsSync(path.resolve(rel)) || !fs.statSync(path.resolve(rel)).isFile()) continue;
+      if (!detectLanguage(rel)) continue;
+      seen.add(rel);
+      files.push(rel);
+      if (files.length >= maxFiles) break;
+    }
+    if (files.length > 0) return files.sort();
+  }
 
   const files: string[] = [];
   const walk = (dir: string) => {
@@ -132,6 +155,27 @@ function collectSourceFiles(target: string, maxFiles = 200): string[] {
   };
   walk(abs);
   return files.sort();
+}
+
+function collectChangedFiles(maxFiles = 500): string[] {
+  const diff = spawnSync('git', ['diff', '--name-only', 'HEAD'], { encoding: 'utf8' });
+  const untracked = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' });
+  if (diff.status !== 0 && untracked.status !== 0) {
+    throw new Error('Not inside a git repository (cannot use --changed)');
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of `${diff.stdout ?? ''}\n${untracked.stdout ?? ''}`.split(/\r?\n/)) {
+    const rel = raw.trim();
+    if (!rel || seen.has(rel)) continue;
+    const full = path.resolve(rel);
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) continue;
+    if (!detectLanguage(rel)) continue;
+    seen.add(rel);
+    out.push(rel);
+    if (out.length >= maxFiles) break;
+  }
+  return out.sort();
 }
 
 function getEncoding(flags: Record<string, string | boolean>): TokenizerEncoding {
@@ -208,11 +252,23 @@ async function main(): Promise<void> {
   }
 
   if (command === 'outline') {
-    const target = positionals[0];
-    if (!target) throw new Error('Usage: tkx outline <file|dir> [--lang <l>] [--stats] [--json]');
+    const onlyChanged = Boolean(flags.changed);
+    const maxFiles = flags['max-files'] ? Number(flags['max-files']) : 500;
+    const target = positionals[0] ?? '.';
+    if (!onlyChanged && !positionals[0]) {
+      throw new Error('Usage: tkx outline <file|dir|--changed> [--lang <l>] [--max-files N] [--stats] [--json]');
+    }
     const explicitLang = typeof flags.lang === 'string' ? flags.lang : undefined;
-    const files = collectSourceFiles(target);
-    if (files.length === 0) throw new Error(`No supported source files found in ${target}`);
+    const files = onlyChanged
+      ? collectChangedFiles(Number.isFinite(maxFiles) ? maxFiles : 500)
+      : collectSourceFiles(target, Number.isFinite(maxFiles) ? maxFiles : 500);
+    if (files.length === 0) {
+      if (onlyChanged) {
+        process.stdout.write('No changed supported source files.\n');
+        return;
+      }
+      throw new Error(`No supported source files found in ${target}`);
+    }
 
     const blocks: string[] = [];
     const results = [];
@@ -267,19 +323,25 @@ async function main(): Promise<void> {
   }
 
   if (command === 'read') {
-    const [file, symbol] = positionals;
-    if (!file || !symbol) throw new Error('Usage: tkx read <file> <symbol> [--lang <l>] [--json]');
+    const [file, ...symbols] = positionals;
+    if (!file || symbols.length === 0) {
+      throw new Error('Usage: tkx read <file> <symbol> [symbol2 ...] [--lang <l>] [--json]');
+    }
     const explicitLang = typeof flags.lang === 'string' ? flags.lang : undefined;
     const lang = detectLanguage(file, explicitLang);
     if (!lang) throw new Error(`Unsupported language for ${file} (pass --lang <l>)`);
     const source = fs.readFileSync(path.resolve(file), 'utf8');
-    const res = await readSymbol(source, symbol, lang, file);
-    if (asJson) {
-      printJson(res);
-    } else {
-      process.stdout.write(`${res.formatted}\n`);
+    if (symbols.length === 1) {
+      const res = await readSymbol(source, symbols[0], lang, file);
+      if (asJson) printJson(res);
+      else process.stdout.write(`${res.formatted}\n`);
+      if (!res.found) process.exitCode = 1;
+      return;
     }
-    if (!res.found) process.exitCode = 1;
+    const multi = await readSymbols(source, symbols, lang, file);
+    if (asJson) printJson(multi);
+    else process.stdout.write(`${multi.formatted}\n`);
+    if (!multi.allFound) process.exitCode = 1;
     return;
   }
 

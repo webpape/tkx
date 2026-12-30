@@ -58,6 +58,13 @@ describe('tkx CLI end-to-end', () => {
 
     const fn = runCli(['read', 'packages/core/src/tokenizer.ts', 'measureSavings']);
     expect(fn).toContain('export function measureSavings');
+
+    const multi = runCli(['read', 'packages/core/src/tokenizer.ts', 'countTokens', 'countLines']);
+    expect(multi).toContain('export function countTokens');
+    expect(multi).toContain('export function countLines');
+
+    const changed = runCli(['outline', '--changed']);
+    expect(changed.length).toBeGreaterThan(0);
   });
 
   it('benchmarks a file in --json mode with real o200k_base metrics', () => {

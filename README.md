@@ -17,7 +17,7 @@ Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired 
 
 ## Real-world benchmark (`Orders API`, 7 languages, `o200k_base`)
 
-Full methodology, generated projects, follow-up modifications, and `SKILL.md` overhead (759 tokens included):
+Full methodology, generated projects, follow-up modifications, and `SKILL.md` overhead (789 tokens included):
 - Report: [docs/BENCHMARK.md](docs/BENCHMARK.md)
 - Shared prompt & fixtures: [examples/medium-orders/PROMPT.md](examples/medium-orders/PROMPT.md)
 
@@ -27,13 +27,15 @@ Full methodology, generated projects, follow-up modifications, and `SKILL.md` ov
 
 | Stack | Classic session | `tkx` session (skill included) | Net savings |
 |---|---:|---:|---:|
-| Go (ServeMux + `t.Run`) | 9 189 | 2 996 | **-67.4 %** |
-| TypeScript (Express + Vitest) | 8 366 | 2 852 | **-65.9 %** |
-| PHP 8.2+ (Laravel + PHPUnit) | 8 513 | 2 953 | **-65.3 %** |
-| Rust (Axum + serde) | 8 200 | 2 949 | **-64.0 %** |
-| Python (FastAPI + Pydantic + pytest) | 7 900 | 3 024 | **-61.7 %** |
-| C# (.NET Minimal API + xUnit) | 7 511 | 2 934 | **-60.9 %** |
-| Java 21 (Spring + JUnit 5) | 7 995 | 3 301 | **-58.7 %** |
+| Go (ServeMux + `t.Run`) | 9 189 | 3 026 | **-67.1 %** |
+| PHP 8.2+ (Laravel + PHPUnit) | 8 513 | 2 986 | **-64.9 %** |
+| TypeScript (Express + Vitest) | 8 366 | 2 988 | **-64.3 %** |
+| Rust (Axum + serde) | 8 200 | 2 979 | **-63.7 %** |
+| C# (.NET Minimal API + xUnit) | 7 511 | 2 929 | **-61.0 %** |
+| Python (FastAPI + Pydantic + pytest) | 7 900 | 3 117 | **-60.5 %** |
+| Java 21 (Spring + JUnit 5) | 7 995 | 3 304 | **-58.7 %** |
+
+*Real-world full-stack Vue 3 + Express + Supabase test (`174 files`, `61 760 lines`)*: **487 755 → 20 557 tokens (-95.8 %)** including `.vue` SFCs (`uses:` components), 27 Express routes, Pinia stores, and Vue Router routes.
 
 ## Install CLI & Agent Skill
 
@@ -53,7 +55,7 @@ Verify that `tkx` is available from any folder:
 tkx spec
 ```
 
-### 2. Install the AI Skill (`SKILL.md`, ~759 tokens)
+### 2. Install the AI Skill (`SKILL.md`, ~789 tokens)
 
 ```bash
 # Workspace install (Antigravity / .agents/skills/)
@@ -93,11 +95,12 @@ tkx unpack packed.tkx
 # Deduplicate noisy application logs (lossy)
 tkx pack app.log --mode logs --limit 30 --stats
 
-# Inspect file or directory architecture without function bodies
+# Inspect file, folder, or only git-changed files (respects .gitignore)
 tkx outline src/ --stats
+tkx outline --changed
 
-# Read & patch a single symbol (zero surrounding context)
-tkx read src/orders.ts OrderService.create
+# Read 1+ symbols in a single parse pass & patch without surrounding context
+tkx read src/orders.ts OrderService.create OrderService.list
 tkx patch src/orders.ts OrderService.create --in new-method.ts --dry-run --stats
 
 # Generate models / DTOs / DDL (11 targets: ts, js, py, java, cs, go, rs, php, sql, c, cpp)

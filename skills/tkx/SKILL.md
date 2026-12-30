@@ -18,8 +18,8 @@ Golden rule: **never read whole files, rewrite unchanged code, or hand-write ver
 | Compress JSON / API payload (lossless) | `tkx pack data.json --stats` |
 | Compress logs / test output (lossy dedup) | `tkx pack app.log --mode logs --limit 40` |
 | Expand TKX table back to JSON | `tkx unpack packed.tkx` |
-| AST skeleton of file or folder | `tkx outline src/orders.ts` (or `tkx outline src/`) |
-| Read one symbol body only | `tkx read src/orders.ts OrderService.create` |
+| AST skeleton of file, folder, or git changes | `tkx outline src/` (or `tkx outline --changed`) |
+| Read 1+ symbol bodies in one pass | `tkx read src/orders.ts create list` |
 | Edit one symbol (no context needed) | `tkx patch src/orders.ts OrderService.create --in new.ts` |
 | Generate models/DTOs/DDL (11 targets) | `tkx gen model 'Order{id:int!,amt:num!}' --lang java` |
 | Generate table-driven unit tests | `tkx gen test --lang go` (spec via stdin or file) |
@@ -51,5 +51,5 @@ neg | -5, 5 => 0
 
 ## Workflows
 
-- **Explore → Edit → Verify**: `tkx outline src/` → `tkx read <file> <symbol>` → `tkx patch <file> <symbol>` → `tkx check`.
+- **Explore → Edit → Verify**: `tkx outline src/` (or `--changed`) → `tkx read <file> <sym1> [sym2]` → `tkx patch <file> <symbol>` → `tkx check`.
 - **Scaffold**: emit compact specs → `tkx gen model|test|api --lang <x> --out <file>`.

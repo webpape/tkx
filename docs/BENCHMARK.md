@@ -19,7 +19,7 @@ Voir le cahier des charges complet : [`examples/medium-orders/PROMPT.md`](../exa
   - `data/server.log` (90 lignes de logs d'erreur répétitifs avec stack traces)
 
 ### Taxe fixe du skill
-- [`skills/tkx/SKILL.md`](../skills/tkx/SKILL.md) : **759 tokens** (payée une seule fois par session et **incluse** dans le total final ci-dessous).
+- [`skills/tkx/SKILL.md`](../skills/tkx/SKILL.md) : **789 tokens** (payée une seule fois par session et **incluse** dans le total final ci-dessous).
 
 ---
 
@@ -45,12 +45,12 @@ Comparaison entre écrire les fichiers `models`, `api` et `tests` nativement vs 
 
 | Langage | Fichiers complets | `tkx outline` | Gain |
 |---|---:|---:|---:|
-| **ts** | 1476 | 223 | **-84.9%** |
-| **py** | 1279 | 393 | **-69.3%** |
+| **ts** | 1476 | 329 | **-77.7%** |
+| **py** | 1279 | 456 | **-64.3%** |
 | **go** | 1724 | 419 | **-75.7%** |
-| **php** | 1457 | 325 | **-77.7%** |
-| **java** | 1310 | 625 | **-52.3%** |
-| **cs** | 1112 | 302 | **-72.8%** |
+| **php** | 1457 | 328 | **-77.5%** |
+| **java** | 1310 | 598 | **-54.4%** |
+| **cs** | 1112 | 273 | **-75.4%** |
 | **rs** | 1337 | 272 | **-79.7%** |
 
 ### Données & logs partagés
@@ -83,30 +83,30 @@ Pour chaque langage, le script exécute réellement les opérations suivantes :
 | **go** | 1077 → 330 (-69.4%) | 296 → 123 (-58.4%) | 584 → 231 (-60.4%) | **1957 → 684 (-65.0%)** |
 | **php** | 1211 → 381 (-68.5%) | 301 → 123 (-59.1%) | 367 → 231 (-37.1%) | **1879 → 735 (-60.9%)** |
 | **java** | 1180 → 429 (-63.6%) | 145 → 123 (-15.2%) | 315 → 231 (-26.7%) | **1640 → 783 (-52.3%)** |
-| **cs** | 1040 → 385 (-63.0%) | 178 → 123 (-30.9%) | 267 → 231 (-13.5%) | **1485 → 739 (-50.2%)** |
+| **cs** | 1040 → 379 (-63.6%) | 178 → 123 (-30.9%) | 267 → 231 (-13.5%) | **1485 → 733 (-50.6%)** |
 | **rs** | 1214 → 430 (-64.6%) | 332 → 123 (-63.0%) | 262 → 231 (-11.8%) | **1808 → 784 (-56.6%)** |
 
 ---
 
-## 5. Bilan total de session (**taxe `SKILL.md` de 759 tokens incluse**)
+## 5. Bilan total de session (**taxe `SKILL.md` de 789 tokens incluse**)
 
 Total = Création + Lecture (4 fichiers + JSON + logs) + 3 Modifications.
 
 | Langage | Classique | `tkx` (skill inclus) | Tokens économisés | Gain net |
 |---|---:|---:|---:|---:|
-| **TypeScript (Express + Vitest)** | 8366 | 2852 | 5514 | **-65.9%** |
-| **Python (FastAPI + Pydantic + pytest)** | 7900 | 3024 | 4876 | **-61.7%** |
-| **Go (ServeMux + t.Run)** | 9189 | 2996 | 6193 | **-67.4%** |
-| **PHP 8.2+ (Laravel + PHPUnit)** | 8513 | 2953 | 5560 | **-65.3%** |
-| **Java 21 (Spring + JUnit 5)** | 7995 | 3301 | 4694 | **-58.7%** |
-| **C# (.NET Minimal API + xUnit)** | 7511 | 2934 | 4577 | **-60.9%** |
-| **Rust (Axum + serde + #[test])** | 8200 | 2949 | 5251 | **-64.0%** |
+| **TypeScript (Express + Vitest)** | 8366 | 2988 | 5378 | **-64.3%** |
+| **Python (FastAPI + Pydantic + pytest)** | 7900 | 3117 | 4783 | **-60.5%** |
+| **Go (ServeMux + t.Run)** | 9189 | 3026 | 6163 | **-67.1%** |
+| **PHP 8.2+ (Laravel + PHPUnit)** | 8513 | 2986 | 5527 | **-64.9%** |
+| **Java 21 (Spring + JUnit 5)** | 7995 | 3304 | 4691 | **-58.7%** |
+| **C# (.NET Minimal API + xUnit)** | 7511 | 2929 | 4582 | **-61.0%** |
+| **Rust (Axum + serde + #[test])** | 8200 | 2979 | 5221 | **-63.7%** |
 
 ## 6. Ce qu'il faut retenir (en toute transparence)
 
 - **Gains massifs garantis** : génération d'API CRUD (**-86 % à -94 %**), lecture d'architecture via `outline`, déduplication de logs (**-97.2%**), et compression JSON tabulaire sans perte (**-65.6%** vs pretty JSON).
 - **Gains modestes sur un tout petit fichier déjà concis** : pour un seul petit modèle TS ou Java `record`, la différence est plus faible, et si tu ne réécris qu'un diff minimal dans un éditeur, le gain sur Modif 2/3 se rapproche du simple coût du patch.
-- **Seuil de rentabilité** : le skill pèse **759 tokens** ; il est amorti dès le **premier** gros fichier, payload JSON ou log analysé.
+- **Seuil de rentabilité** : le skill pèse **789 tokens** ; il est amorti dès le **premier** gros fichier, payload JSON ou log analysé.
 - **Note importante** : les chiffres ci-dessus mesurent les tokens de code/données ; en usage réel, chaque appel shell CLI ajoute un petit overhead de framing (tool call), donc `tkx` est idéal sur des fichiers moyens/gros et des tâches répétitives — exactement comme recommandé dans [`skills/tkx/SKILL.md`](../skills/tkx/SKILL.md).
 
 ## Reproduire ce benchmark

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { outlineSource, readSymbol, type SupportedLanguage } from '@tkx/ast';
+import { outlineSource, readSymbol, readSymbols, type SupportedLanguage } from '@tkx/ast';
 
 const SAMPLES: Array<{
   lang: SupportedLanguage;
@@ -311,5 +311,36 @@ describe('tkx AST outline and read (top 10+ languages)', () => {
     expect(outHtml.formatted).toContain('components: app-cart-item, mat-card');
     expect(outHtml.formatted).toContain('control-flow: 2 block(s)');
     expect(outHtml.formatted).toContain('(remove)');
+  });
+
+  it('extracts Vue template child components, Vue Router, FastAPI, and Laravel routes', async () => {
+    const vue = `<template>\n  <div>\n    <ProductCard />\n    <banner-cta></banner-cta>\n  </div>\n</template>\n<script setup lang="ts">\nconst x = 1;\n</script>\n`;
+    const vueOut = await outlineSource(vue, 'vue', 'Shop.vue');
+    expect(vueOut.formatted).toContain('uses: ProductCard, banner-cta');
+
+    const router = `import { createRouter } from 'vue-router';\nexport const router = createRouter({\n  routes: [\n    { path: '/boutique', component: PageShop },\n    { path: '/panier', component: PageCart },\n  ],\n});\n`;
+    const routerOut = await outlineSource(router, 'typescript', 'router.ts');
+    expect(routerOut.formatted).toContain('route /boutique → PageShop');
+    expect(routerOut.formatted).toContain('route /panier → PageCart');
+
+    const fastapi = `from fastapi import APIRouter\nrouter = APIRouter()\n\n@router.get("/api/orders")\nasync def list_orders():\n    return []\n\n@router.post("/api/orders")\nasync def create_order():\n    return {}\n`;
+    const pyOut = await outlineSource(fastapi, 'python', 'api.py');
+    expect(pyOut.formatted).toContain('GET /api/orders async def list_orders()');
+    expect(pyOut.formatted).toContain('POST /api/orders async def create_order()');
+
+    const laravel = `<?php\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/api/orders', [OrderController::class, 'index']);\nRoute::delete('/api/orders/{id}', [OrderController::class, 'destroy']);\n`;
+    const phpOut = await outlineSource(laravel, 'php', 'routes.php');
+    expect(phpOut.formatted).toContain('GET /api/orders');
+    expect(phpOut.formatted).toContain('DELETE /api/orders/{id}');
+  });
+
+  it('reads multiple symbols in a single AST pass', async () => {
+    const code = `export function a() { return 1; }\nexport function b() { return 2; }\nexport function c() { return 3; }\n`;
+    const res = await readSymbols(code, ['a', 'c'], 'typescript', 'multi.ts');
+    expect(res.allFound).toBe(true);
+    expect(res.results).toHaveLength(2);
+    expect(res.formatted).toContain('return 1;');
+    expect(res.formatted).toContain('return 3;');
+    expect(res.formatted).not.toContain('return 2;');
   });
 });
