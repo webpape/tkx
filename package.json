@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "TKX (Token eXpression) — Universal CLI & Agent Skill for reducing LLM input/output tokens (tabular pack/unpack, log dedup, AST outline/read for the top 10 languages, real BPE benchmarks).",
+  "description": "Universal CLI & Agent Skill that cuts LLM coding tokens by 60-96%. Cached AST outlines, surgical symbol edits, JSON/log packing, and cross-language codegen.",
   "homepage": "https://github.com/webpape/tkx#readme",
   "repository": {
     "type": "git",
@@ -27,7 +27,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "build:npm": "node scripts/build-npm.mjs",
+    "publish:npm": "node scripts/build-npm.mjs && cd dist-npm && npm publish --access public --registry=https://registry.npmjs.org"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

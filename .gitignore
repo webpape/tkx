@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-npm/
 packages/*/dist/
 .DS_Store
 *.log
