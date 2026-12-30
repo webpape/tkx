@@ -12,7 +12,7 @@
 - `tkx check [file|dir] [--lang <l>] [--limit N] [--stats] [--json]`
 - `tkx bench <file> [--mode auto|json|table|logs|outline] [--json]`
 - `tkx spec [table|logs|ast|gen|check]`
-- `tkx skills install [dir]`
+- `tkx skills install [dir] [--global] [--claude]`
 
 ## Supported Languages
 TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL.

@@ -13,7 +13,7 @@ Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired 
   - `gen api`: `Order /api/orders CRUD auth` → Express, FastAPI, Go `ServeMux`, Laravel, Spring, ASP.NET Minimal API, Axum.
 - **Compact error bridge (`check`)**: runs native checkers (`tsc`, `node --check`, `ruff`/`py_compile`, `go vet`, `cargo check`, `php -l`, `cc`, `c++`, `javac`, `dotnet build`) and emits deduplicated 1-line-per-error output.
 - **Real BPE benchmarks (`bench`)**: measures exact token counts with `gpt-tokenizer` (`o200k_base` / `cl100k_base`).
-- **Agent Skill (`skills/tkx/SKILL.md`)**: ultra-compact guide installable via `tkx skills install [dir]`.
+- **Agent Skill (`skills/tkx/SKILL.md`)**: ultra-compact guide installable via `tkx skills install [dir] [--global] [--claude]`.
 
 ## Real-world benchmark (`Orders API`, 7 languages, `o200k_base`)
 
@@ -35,10 +35,47 @@ Full methodology, generated projects, follow-up modifications, and `SKILL.md` ov
 | C# (.NET Minimal API + xUnit) | 7 511 | 2 934 | **-60.9 %** |
 | Java 21 (Spring + JUnit 5) | 7 995 | 3 301 | **-58.7 %** |
 
-## Quick start
+## Install CLI & Agent Skill
+
+### 1. Install the `tkx` CLI globally
 
 ```bash
+git clone https://github.com/webpape/tkx.git
+cd tkx
 yarn install
+yarn build
+npm link
+```
+
+Verify that `tkx` is available from any folder:
+
+```bash
+tkx spec
+```
+
+### 2. Install the AI Skill (`SKILL.md`, ~759 tokens)
+
+```bash
+# Workspace install (Antigravity / .agents/skills/)
+tkx skills install /path/to/your-project
+# → /path/to/your-project/.agents/skills/tkx/SKILL.md
+
+# Global install for Antigravity (all projects)
+tkx skills install --global
+# → ~/.gemini/config/skills/tkx/SKILL.md
+
+# Claude Code (workspace or global)
+tkx skills install /path/to/your-project --claude
+# → /path/to/your-project/.claude/skills/tkx/SKILL.md
+tkx skills install --global --claude
+# → ~/.claude/skills/tkx/SKILL.md
+```
+
+*(Without `npm link`, prefix the commands with `yarn tkx` inside the `tkx` repo.)*
+
+## Development & Verification
+
+```bash
 yarn test
 yarn typecheck
 yarn bench
@@ -49,23 +86,30 @@ yarn bench:charts
 ### Usage examples
 
 ```bash
-# Compress a JSON API response (lossless)
-yarn tkx pack response.json --stats
+# Compress a JSON API response (lossless) & restore it
+tkx pack response.json --stats
+tkx unpack packed.tkx
 
-# Restore standard JSON
-yarn tkx unpack packed.tkx
-
-# Deduplicate noisy application logs
-yarn tkx pack app.log --mode logs --limit 30 --stats
+# Deduplicate noisy application logs (lossy)
+tkx pack app.log --mode logs --limit 30 --stats
 
 # Inspect file or directory architecture without function bodies
-yarn tkx outline src/ --stats
+tkx outline src/ --stats
 
-# Read only one symbol
-yarn tkx read src/orders.ts OrderService.create
+# Read & patch a single symbol (zero surrounding context)
+tkx read src/orders.ts OrderService.create
+tkx patch src/orders.ts OrderService.create --in new-method.ts --dry-run --stats
 
-# Install the AI skill into another repo
-yarn tkx skills install /path/to/repo
+# Generate models / DTOs / DDL (11 targets: ts, js, py, java, cs, go, rs, php, sql, c, cpp)
+tkx gen model 'Order{id:int!,client:str!,amt:num!,status:"Paid"|"Pending"="Pending"}' --lang php --stats
+tkx gen model 'Order{id:int!,client:str!,amt:num!}' --lang ts --variant zod
+
+# Generate table-driven unit tests & CRUD API routes
+tkx gen test specs/tests.tkx --lang go --stats
+tkx gen api 'Order /api/orders CRUD auth' --lang py --stats
+
+# Compact 1-line-per-error check (auto-detects tsc, ruff, go vet, cargo check, php -l, ...)
+tkx check . --stats
 ```
 
 ## Tabular format (`@tkx:v1`)

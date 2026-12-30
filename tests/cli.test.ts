@@ -28,6 +28,11 @@ describe('tkx CLI end-to-end', () => {
       const installed = path.join(tmpDir, '.agents', 'skills', 'tkx', 'SKILL.md');
       expect(fs.existsSync(installed)).toBe(true);
       expect(fs.readFileSync(installed, 'utf8')).toContain('name: tkx');
+
+      runCli(['skills', 'install', tmpDir, '--claude']);
+      const claudeInstalled = path.join(tmpDir, '.claude', 'skills', 'tkx', 'SKILL.md');
+      expect(fs.existsSync(claudeInstalled)).toBe(true);
+      expect(fs.readFileSync(claudeInstalled, 'utf8')).toContain('name: tkx');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

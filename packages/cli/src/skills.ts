@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,9 +17,26 @@ function findSkillSource(): string {
   throw new Error('Could not locate skills/tkx/SKILL.md');
 }
 
-export function installSkill(targetDir = process.cwd()): { dest: string; bytes: number } {
+export interface InstallSkillOptions {
+  targetDir?: string;
+  global?: boolean;
+  claude?: boolean;
+}
+
+export function installSkill(options: InstallSkillOptions = {}): { dest: string; bytes: number } {
   const src = findSkillSource();
-  const dest = path.resolve(targetDir, '.agents', 'skills', 'tkx', 'SKILL.md');
+  let dest: string;
+
+  if (options.global && options.claude) {
+    dest = path.join(os.homedir(), '.claude', 'skills', 'tkx', 'SKILL.md');
+  } else if (options.global) {
+    dest = path.join(os.homedir(), '.gemini', 'config', 'skills', 'tkx', 'SKILL.md');
+  } else if (options.claude) {
+    dest = path.resolve(options.targetDir ?? process.cwd(), '.claude', 'skills', 'tkx', 'SKILL.md');
+  } else {
+    dest = path.resolve(options.targetDir ?? process.cwd(), '.agents', 'skills', 'tkx', 'SKILL.md');
+  }
+
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const content = fs.readFileSync(src, 'utf8');
   fs.writeFileSync(dest, content, 'utf8');
@@ -73,6 +91,6 @@ Commands:
   tkx check [file|dir] [--lang <l>] [--limit N] [--stats] [--json]
   tkx bench <file> [--mode auto|json|table|logs|outline] [--json]
   tkx spec [table|logs|ast|gen|check]
-  tkx skills install [dir]
+  tkx skills install [dir] [--global] [--claude]
 Use stdin when [file] is omitted or "-".`;
 }

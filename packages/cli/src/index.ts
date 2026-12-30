@@ -164,9 +164,13 @@ async function main(): Promise<void> {
   if (command === 'skills') {
     const action = positionals[0];
     if (action !== 'install') {
-      throw new Error('Usage: tkx skills install [dir]');
+      throw new Error('Usage: tkx skills install [dir] [--global] [--claude]');
     }
-    const res = installSkill(positionals[1]);
+    const res = installSkill({
+      targetDir: positionals[1],
+      global: Boolean(flags.global),
+      claude: Boolean(flags.claude),
+    });
     if (asJson) printJson(res);
     else process.stdout.write(`Installed tkx skill → ${res.dest} (${res.bytes} bytes)\n`);
     return;
