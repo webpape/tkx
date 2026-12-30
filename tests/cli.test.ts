@@ -65,6 +65,43 @@ describe('tkx CLI end-to-end', () => {
 
     const changed = runCli(['outline', '--changed']);
     expect(changed.length).toBeGreaterThan(0);
+
+    // Persistent outline cache hit check (using isolated XDG_CACHE_HOME)
+    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), 'tkx-cache-test-'));
+    try {
+      const env = { ...process.env, XDG_CACHE_HOME: tmpCache };
+      const first = JSON.parse(
+        execFileSync(TSX_BIN, [CLI_ENTRY, 'outline', 'packages/core/src/tokenizer.ts', '--json'], {
+          cwd: ROOT,
+          env,
+          encoding: 'utf8',
+        })
+      );
+      expect(first.cachedHits).toBe(0);
+
+      const second = JSON.parse(
+        execFileSync(TSX_BIN, [CLI_ENTRY, 'outline', 'packages/core/src/tokenizer.ts', '--json'], {
+          cwd: ROOT,
+          env,
+          encoding: 'utf8',
+        })
+      );
+      expect(second.cachedHits).toBe(1);
+      expect(second.output).toBe(first.output);
+
+      const stats = JSON.parse(
+        execFileSync(TSX_BIN, [CLI_ENTRY, 'cache', 'stats', '--json'], { cwd: ROOT, env, encoding: 'utf8' })
+      );
+      expect(stats.entries).toBe(1);
+
+      execFileSync(TSX_BIN, [CLI_ENTRY, 'cache', 'clear'], { cwd: ROOT, env, encoding: 'utf8' });
+      const afterClear = JSON.parse(
+        execFileSync(TSX_BIN, [CLI_ENTRY, 'cache', 'stats', '--json'], { cwd: ROOT, env, encoding: 'utf8' })
+      );
+      expect(afterClear.entries).toBe(0);
+    } finally {
+      fs.rmSync(tmpCache, { recursive: true, force: true });
+    }
   });
 
   it('benchmarks a file in --json mode with real o200k_base metrics', () => {

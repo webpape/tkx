@@ -95,9 +95,10 @@ tkx unpack packed.tkx
 # Deduplicate noisy application logs (lossy)
 tkx pack app.log --mode logs --limit 30 --stats
 
-# Inspect file, folder, or only git-changed files (respects .gitignore)
+# Inspect file, folder, or only git-changed files (respects .gitignore, cached locally)
 tkx outline src/ --stats
 tkx outline --changed
+tkx cache stats   # or: tkx cache clear
 
 # Read 1+ symbols in a single parse pass & patch without surrounding context
 tkx read src/orders.ts OrderService.create OrderService.list

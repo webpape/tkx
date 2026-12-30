@@ -85,7 +85,8 @@ Usage: tkx check [file|dir] [--lang <l>] [--limit 30] [--stats] [--json]`,
 Commands:
   tkx pack [file] [--mode auto|json|table|logs|text] [--stats] [--json]
   tkx unpack [file] [--minify]
-  tkx outline <file|dir|--changed> [--lang <l>] [--max-files N] [--stats] [--json]
+  tkx outline <file|dir|--changed> [--lang <l>] [--max-files N] [--no-cache] [--stats] [--json]
+  tkx cache [stats|clear]
   tkx read <file> <sym1> [sym2...] [--lang <l>] [--json]
   tkx patch <file> <symbol> [--mode replace|before|after|delete] [--in <f>] [--dry-run] [--stats]
   tkx gen model|test|api [spec|file] --lang <l> [--variant <v>] [--out <file>] [--stats] [--json]

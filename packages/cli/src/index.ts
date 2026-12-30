@@ -3,11 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
+  countLines,
+  countTokens,
   formatMetrics,
   measureSavings,
   pack,
   unpack,
   type PackMode,
+  type TokenMetrics,
   type TokenizerEncoding,
 } from '../../core/src/index.js';
 import { detectLanguage, outlineSource, patchSymbol, readSymbol, readSymbols, type PatchAction } from '../../ast/src/index.js';
@@ -21,6 +24,7 @@ import {
 } from '../../gen/src/index.js';
 import { runCompactCheck } from './check.js';
 import { getSpec, installSkill } from './skills.js';
+import { OutlineCache } from './cache.js';
 
 const IGNORE_DIRS = new Set([
   'node_modules',
@@ -251,12 +255,31 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === 'cache') {
+    const action = positionals[0] ?? 'stats';
+    const cache = new OutlineCache();
+    if (action === 'clear') {
+      const res = cache.clear();
+      if (asJson) printJson(res);
+      else process.stdout.write(`Cleared ${res.removedEntries} cached entries (${res.path})\n`);
+      return;
+    }
+    if (action === 'stats') {
+      const res = cache.stats();
+      if (asJson) printJson(res);
+      else process.stdout.write(`tkx cache: ${res.entries} entries, ${(res.bytes / 1024).toFixed(1)} KB (${res.version}) at ${res.path}\n`);
+      return;
+    }
+    throw new Error('Usage: tkx cache [stats|clear]');
+  }
+
   if (command === 'outline') {
     const onlyChanged = Boolean(flags.changed);
+    const useCache = !flags['no-cache'];
     const maxFiles = flags['max-files'] ? Number(flags['max-files']) : 500;
     const target = positionals[0] ?? '.';
     if (!onlyChanged && !positionals[0]) {
-      throw new Error('Usage: tkx outline <file|dir|--changed> [--lang <l>] [--max-files N] [--stats] [--json]');
+      throw new Error('Usage: tkx outline <file|dir|--changed> [--lang <l>] [--max-files N] [--no-cache] [--stats] [--json]');
     }
     const explicitLang = typeof flags.lang === 'string' ? flags.lang : undefined;
     const files = onlyChanged
@@ -270,19 +293,47 @@ async function main(): Promise<void> {
       throw new Error(`No supported source files found in ${target}`);
     }
 
+    const cache = useCache ? new OutlineCache() : null;
     const blocks: string[] = [];
     const results = [];
-    let rawAll = '';
+    let cachedHits = 0;
+    let beforeTokens = 0;
+    let beforeChars = 0;
+    let beforeLines = 0;
 
     for (const file of files) {
-      const source = fs.readFileSync(path.resolve(file), 'utf8');
+      const abs = path.resolve(file);
       const lang = detectLanguage(file, explicitLang);
       if (!lang) {
         if (files.length === 1) throw new Error(`Unsupported language for ${file} (pass --lang <l>)`);
         continue;
       }
+
+      const stat = fs.statSync(abs);
+      const hit = cache?.get(abs, stat.mtimeMs, stat.size, lang);
+      if (hit && encoding === 'o200k_base') {
+        cachedHits++;
+        // Rebase header line path if caller passed a different relative form.
+        blocks.push(hit.result.formatted);
+        results.push({
+          file: hit.result.file,
+          language: hit.result.language,
+          totalLines: hit.result.totalLines,
+          imports: hit.result.imports,
+          symbols: hit.result.symbols,
+        });
+        beforeTokens += hit.sourceTokens;
+        beforeChars += hit.sourceChars;
+        beforeLines += hit.result.totalLines;
+        continue;
+      }
+
+      const source = fs.readFileSync(abs, 'utf8');
       const res = await outlineSource(source, lang, file);
-      rawAll += `${source}\n`;
+      const srcTok = encoding === 'o200k_base' ? countTokens(source, 'o200k_base') : 0;
+      if (cache && encoding === 'o200k_base') {
+        cache.set(abs, stat.mtimeMs, stat.size, lang, res, srcTok, source.length);
+      }
       blocks.push(res.formatted);
       results.push({
         file: res.file,
@@ -306,17 +357,37 @@ async function main(): Promise<void> {
           })),
         })),
       });
+      beforeTokens += encoding === 'o200k_base' ? srcTok : countTokens(source, encoding);
+      beforeChars += source.length;
+      beforeLines += countLines(source);
     }
 
+    cache?.save();
+
     const output = blocks.join('\n\n');
-    const metrics = measureSavings(rawAll.trimEnd(), output, encoding);
+    const afterTokens = countTokens(output, encoding);
+    const savedTokens = beforeTokens - afterTokens;
+    const metrics: TokenMetrics = {
+      encoding,
+      beforeTokens,
+      afterTokens,
+      savedTokens,
+      savingsPct: beforeTokens > 0 ? Math.round((savedTokens / beforeTokens) * 1000) / 10 : 0,
+      beforeChars,
+      afterChars: output.length,
+      beforeLines,
+      afterLines: countLines(output),
+    };
 
     if (asJson) {
-      printJson({ files: results, metrics, output });
+      printJson({ files: results, cachedHits, metrics, output });
     } else {
       process.stdout.write(`${output}\n`);
       if (showStats) {
-        process.stderr.write(`${formatMetrics(metrics, `outline (${results.length} file${results.length === 1 ? '' : 's'})`)}\n`);
+        const cacheTag = cachedHits > 0 ? `, ${cachedHits} cached` : '';
+        process.stderr.write(
+          `${formatMetrics(metrics, `outline (${results.length} file${results.length === 1 ? '' : 's'}${cacheTag})`)}\n`
+        );
       }
     }
     return;
