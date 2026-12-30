@@ -1,0 +1,41 @@
+name: CI - Typecheck, Tests & Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: TypeScript strict check
+        run: yarn typecheck
+
+      - name: Run Vitest unit & CLI suite
+        run: yarn test
+
+      - name: Verify medium benchmark (round-trip & patches across 7 languages)
+        run: yarn bench:medium
+
+      - name: Verify npm package build
+        run: |
+          yarn build:npm
+          cd dist-npm && npm pack --dry-run
