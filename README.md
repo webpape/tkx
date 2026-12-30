@@ -1,5 +1,10 @@
 # tkx: Cut LLM Coding Tokens by 60-96%
 
+[![CI](https://github.com/webpape/tkx/actions/workflows/ci.yml/badge.svg)](https://github.com/webpape/tkx/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@webpape/tkx.svg)](https://www.npmjs.com/package/@webpape/tkx)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Node >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
+
 **The universal CLI + Agent Skill that shrinks both what AI agents *read* and what they *write*.**  
 Lossless tabular JSON, log deduplication, cached AST outlines & surgical symbol edits across **10+ languages + Vue, React & Angular**, cross-language code generators (`model`, `test`, `api`), and 1-line compiler errors, measured with real `o200k_base` BPE tokens.
 
@@ -12,12 +17,21 @@ Inspired by the [MTRX](https://github.com/webpape/mtrx) agent-first methodology.
 ### 1. Install the `tkx` CLI globally
 
 ```bash
+npm install -g @webpape/tkx
+```
+
+<details>
+<summary>Or install from source</summary>
+
+```bash
 git clone https://github.com/webpape/tkx.git
 cd tkx
 yarn install
 yarn build
 npm link
 ```
+
+</details>
 
 Verify that `tkx` is available from any folder:
 

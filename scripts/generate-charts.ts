@@ -267,17 +267,101 @@ function buildBreakdownChart(data: BenchmarkResults): string {
 `;
 }
 
+function buildSocialPreview(data: BenchmarkResults): string {
+  const width = 1280;
+  const height = 640;
+  const bars = [
+    { name: 'Go', classic: 9189, tkx: 3026, pct: '-67.1%' },
+    { name: 'PHP 8.2+', classic: 8513, tkx: 2986, pct: '-64.9%' },
+    { name: 'TypeScript', classic: 8366, tkx: 2988, pct: '-64.3%' },
+    { name: 'Rust', classic: 8200, tkx: 2979, pct: '-63.7%' },
+    { name: 'C# (.NET)', classic: 7511, tkx: 2929, pct: '-61.0%' },
+    { name: 'Python', classic: 7900, tkx: 3117, pct: '-60.5%' },
+    { name: 'Java 21', classic: 7995, tkx: 3304, pct: '-58.7%' },
+  ];
+  const barRows = bars.map((b, i) => {
+    const y = 166 + i * 54;
+    const cw = Math.round((b.classic / 9500) * 320);
+    const tw = Math.round((b.tkx / 9500) * 320);
+    return `
+      <text x="690" y="${y + 16}" fill="#e6edf3" font-size="14" font-weight="600">${esc(b.name)}</text>
+      <rect x="786" y="${y}" width="${cw}" height="14" rx="4" fill="#484f58"/>
+      <rect x="786" y="${y + 18}" width="${tw}" height="14" rx="4" fill="url(#spGreen)"/>
+      <text x="${786 + cw + 12}" y="${y + 12}" fill="#8b949e" font-size="12">${fmt(b.classic)}</text>
+      <text x="${786 + tw + 12}" y="${y + 30}" fill="#3fb950" font-size="12" font-weight="700">${fmt(b.tkx)} (${b.pct})</text>`;
+  });
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="tkx social preview banner">
+  <defs>
+    <linearGradient id="spBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="spGreen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#238636"/>
+      <stop offset="100%" stop-color="#3fb950"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    </style>
+  </defs>
+
+  <rect width="${width}" height="${height}" fill="url(#spBg)"/>
+  <circle cx="240" cy="120" r="280" fill="#2ea043" opacity="0.08"/>
+  <rect x="24" y="24" width="${width - 48}" height="${height - 48}" rx="20" fill="none" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Left column: Hero -->
+  <rect x="72" y="78" width="84" height="36" rx="18" fill="#1b3a25" stroke="#2ea043"/>
+  <text x="114" y="102" fill="#3fb950" font-size="16" font-weight="700" text-anchor="middle">tkx</text>
+  <text x="174" y="102" fill="#8b949e" font-size="15" font-weight="500">CLI + Agent Skill · v0.2.1</text>
+
+  <text x="72" y="182" fill="#f0f6fc" font-size="52" font-weight="800">Cut LLM Coding</text>
+  <text x="72" y="242" fill="#f0f6fc" font-size="52" font-weight="800">Tokens by <tspan fill="#3fb950">60-96%</tspan></text>
+
+  <text x="72" y="294" fill="#c9d1d9" font-size="20">Shrink both what AI agents read and write:</text>
+  <text x="72" y="324" fill="#8b949e" font-size="18">AST outlines &amp; symbol edits · JSON/log packing · codegen</text>
+
+  <!-- Stat pills -->
+  <g transform="translate(72, 368)">
+    <rect x="0" y="0" width="250" height="72" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text x="20" y="32" fill="#3fb950" font-size="24" font-weight="800">-95.8%</text>
+    <text x="20" y="54" fill="#8b949e" font-size="13">on 174-file Vue/Express repo</text>
+
+    <rect x="268" y="0" width="250" height="72" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text x="288" y="32" fill="#3fb950" font-size="24" font-weight="800">~3x faster</text>
+    <text x="288" y="54" fill="#8b949e" font-size="13">warm AST cache (0.14s / 174 files)</text>
+  </g>
+
+  <!-- Install command -->
+  <rect x="72" y="476" width="518" height="58" rx="12" fill="#161b22" stroke="#2ea043"/>
+  <text x="98" y="512" fill="#f0f6fc" font-size="20" font-weight="600">$ npm i -g @webpape/tkx</text>
+
+  <text x="72" y="576" fill="#8b949e" font-size="14">10+ languages + Vue, React &amp; Angular · Pure WASM · o200k_base verified</text>
+
+  <!-- Right column: Mini chart card -->
+  <rect x="660" y="78" width="548" height="482" rx="16" fill="#161b22" stroke="#30363d"/>
+  <text x="690" y="118" fill="#f0f6fc" font-size="18" font-weight="700">Full Session Benchmark (o200k_base)</text>
+  <text x="690" y="140" fill="#8b949e" font-size="12.5">Classic (gray) vs tkx incl. ${data.skillTokens}-tok SKILL.md (green)</text>
+  ${barRows.join('\n')}
+</svg>
+`;
+}
+
 function main(): void {
   const data = JSON.parse(fs.readFileSync(RESULTS_PATH, 'utf8')) as BenchmarkResults;
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const sessionPath = path.join(OUT_DIR, 'benchmark-session.svg');
   const breakdownPath = path.join(OUT_DIR, 'benchmark-breakdown.svg');
+  const socialPath = path.join(OUT_DIR, 'social-preview.svg');
 
   fs.writeFileSync(sessionPath, buildSessionChart(data), 'utf8');
   fs.writeFileSync(breakdownPath, buildBreakdownChart(data), 'utf8');
+  fs.writeFileSync(socialPath, buildSocialPreview(data), 'utf8');
 
-  console.log(`Generated:\n  - ${path.relative(ROOT, sessionPath)}\n  - ${path.relative(ROOT, breakdownPath)}`);
+  console.log(
+    `Generated:\n  - ${path.relative(ROOT, sessionPath)}\n  - ${path.relative(ROOT, breakdownPath)}\n  - ${path.relative(ROOT, socialPath)}`
+  );
 }
 
 main();
