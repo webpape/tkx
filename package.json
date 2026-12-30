@@ -22,6 +22,7 @@
   "scripts": {
     "tkx": "tsx packages/cli/src/index.ts",
     "bench": "tsx benchmarks/run.ts",
+    "bench:medium": "tsx examples/medium-orders/run-benchmark.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

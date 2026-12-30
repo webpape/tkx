@@ -410,8 +410,11 @@ function walkNode(
     return;
   }
 
-  // Handle C# file-scoped namespace declarations
+  // Handle C# file-scoped namespace declarations (recurse into child declarations if nested)
   if (lang === 'c_sharp' && node.type === 'file_scoped_namespace_declaration') {
+    for (const child of node.namedChildren) {
+      walkNode(child, source, lang, parentQual, imports, symbols);
+    }
     return;
   }
 }

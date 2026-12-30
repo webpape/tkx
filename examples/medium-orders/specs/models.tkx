@@ -1,0 +1,3 @@
+Customer{id:int!,name:str!,email:str!,tier:"free"|"pro"|"enterprise"="free",active:bool=true}
+OrderItem{sku:str!,label:str!,qty:int!,unitPrice:num!}
+Order{id:int!,customerId:int!,customer:Customer?,items:OrderItem[]=[],subtotal:num!,taxRate:num=0.15,discount:num=0,currency:str="CAD",status:"Draft"|"Pending"|"Paid"|"Shipped"|"Cancelled"="Draft",note:str?=null}

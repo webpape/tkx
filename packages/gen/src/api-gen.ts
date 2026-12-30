@@ -205,7 +205,7 @@ function genSpring(resources: ApiResourceDef[]): string {
         const param = sub.includes('{id}') ? '@PathVariable String id' : '';
         return `    ${mapping}\n    public ResponseEntity<?> ${camelCase(r.handler)}(${param}) {\n        return ResponseEntity.ok().build();\n    }`;
       });
-      return `@RestController\n@RequestMapping("${res.basePath}")\npublic class ${pascalCase(res.name)}Controller {\n${methods.join('\n\n')}\n}`;
+      return `@RestController\n@RequestMapping("${toBracedPath(res.basePath)}")\npublic class ${pascalCase(res.name)}Controller {\n${methods.join('\n\n')}\n}`;
     })
     .join('\n\n');
 }

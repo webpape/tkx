@@ -1,0 +1,3 @@
+Order /api/orders CRUD auth
+Customer /api/customers [GET, GET/:id, POST] auth
+OrderItem /api/orders/:id/items [GET, POST] auth

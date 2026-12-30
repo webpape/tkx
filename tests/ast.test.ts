@@ -256,4 +256,11 @@ describe('tkx AST outline and read (top 10+ languages)', () => {
       expect(read.formatted).toContain(s.expectInRead);
     });
   }
+
+  it('handles C# file-scoped namespaces', async () => {
+    const code = `using System;\n\nnamespace App.Services;\n\npublic class Billing {\n    public int Double(int x) {\n        return x * 2;\n    }\n}\n`;
+    const read = await readSymbol(code, 'Billing.Double', 'c_sharp', 'Billing.cs');
+    expect(read.found).toBe(true);
+    expect(read.formatted).toContain('return x * 2;');
+  });
 });

@@ -17,5 +17,9 @@
 ## Supported Languages
 TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL.
 
+## Benchmarks & Examples
+- [docs/BENCHMARK.md](docs/BENCHMARK.md) — End-to-end `o200k_base` benchmark across 7 languages (creation, reading, JSON/logs, 3 follow-up edits, skill overhead included).
+- [examples/medium-orders/PROMPT.md](examples/medium-orders/PROMPT.md) — Shared specification for the medium `Orders API` project.
+
 ## Skill
 - [skills/tkx/SKILL.md](skills/tkx/SKILL.md)

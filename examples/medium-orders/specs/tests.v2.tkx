@@ -1,0 +1,16 @@
+computeTotal(subtotal:num, taxRate:num, discount:num)->num
+standard | 100, 0.15, 0 => 115
+no_tax | 50, 0, 0 => 50
+with_discount | 100, 0.15, 20 => 92
+full_discount | 80, 0.15, 100 => 0
+zero_subtotal | 0, 0.15, 0 => 0
+decimals | 33.33, 0.1, 3.33 => 33
+neg_discount | 100, 0.15, -10 => 115
+capped_subtotal | 200, 0.1, 50 => 165
+
+canTransition(from:str, to:str)->bool
+draft_to_pending | "Draft", "Pending" => true
+draft_to_cancelled | "Draft", "Cancelled" => true
+invalid_skip | "Draft", "Shipped" => false
+terminal_shipped | "Shipped", "Cancelled" => false
+terminal_cancelled | "Cancelled", "Paid" => false

@@ -15,6 +15,22 @@ Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired 
 - **Real BPE benchmarks (`bench`)**: measures exact token counts with `gpt-tokenizer` (`o200k_base` / `cl100k_base`).
 - **Agent Skill (`skills/tkx/SKILL.md`)**: ultra-compact guide installable via `tkx skills install [dir]`.
 
+## Real-world benchmark (`Orders API`, 7 languages, `o200k_base`)
+
+Full methodology, generated projects, follow-up modifications, and `SKILL.md` overhead (759 tokens included):
+- Report: [docs/BENCHMARK.md](docs/BENCHMARK.md)
+- Shared prompt & fixtures: [examples/medium-orders/PROMPT.md](examples/medium-orders/PROMPT.md)
+
+| Stack | Classic session | `tkx` session (skill included) | Net savings |
+|---|---:|---:|---:|
+| Go (ServeMux + `t.Run`) | 9 189 | 2 996 | **-67.4 %** |
+| TypeScript (Express + Vitest) | 8 366 | 2 852 | **-65.9 %** |
+| PHP 8.2+ (Laravel + PHPUnit) | 8 513 | 2 953 | **-65.3 %** |
+| Rust (Axum + serde) | 8 200 | 2 949 | **-64.0 %** |
+| Python (FastAPI + Pydantic + pytest) | 7 900 | 3 024 | **-61.7 %** |
+| C# (.NET Minimal API + xUnit) | 7 511 | 2 934 | **-60.9 %** |
+| Java 21 (Spring + JUnit 5) | 7 995 | 3 301 | **-58.7 %** |
+
 ## Quick start
 
 ```bash
@@ -22,6 +38,7 @@ yarn install
 yarn test
 yarn typecheck
 yarn bench
+yarn bench:medium
 ```
 
 ### Usage examples
