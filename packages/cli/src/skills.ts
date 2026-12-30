@@ -41,11 +41,21 @@ tkx outline <file|dir>       Signatures + line ranges (L12-L48), no function bod
 tkx read <file> <symbol>     Exact numbered lines for one symbol (e.g. OrderService.create)
 tkx patch <file> <symbol>    Replace/insert/delete a symbol via stdin or --in <f>
                              Flags: --mode replace|before|after|delete, --dry-run, --stats`,
-    gen: `TKX Gen — One compact model spec -> 11 languages
-Syntax:  Order{id:int!,client:str!,amt:num!,status:"Paid"|"Pending"="Pending",note:str?,tags:str[]}
-Types:   int, long, num, str, bool, date, datetime, uuid, json, T[], "A"|"B", OtherModel
-Flags:   --lang ts|js|py|java|cs|go|rs|php|sql|c|cpp  [--variant zod|dataclass] [--out <file>] [--stats]
-Example: echo 'User{id:int!,email:str!,role:"admin"|"user"="user"}' | tkx gen model --lang py`,
+    gen: `TKX Gen — One compact spec -> idiomatic code across 10+ languages
+Model:   tkx gen model 'Order{id:int!,client:str!,amt:num!,status:"Paid"|"Pending"="Pending",note:str?}' --lang py
+         Types: int, long, num, str, bool, date, datetime, uuid, json, T[], "A"|"B", ModelRef
+         Targets: ts (--variant zod), js, py (--variant dataclass), java, cs, go, rs, php, sql, c, cpp
+Test:    tkx gen test --lang go <<'EOF'
+         add(a:int, b:int)->int
+         1, 2 => 3
+         neg | -5, 5 => 0
+         EOF
+API:     tkx gen api 'Order /api/orders CRUD auth' --lang py
+         Targets: ts, js, py, go, java, cs, rs, php
+Flags:   --out <file>, --stats, --json`,
+    check: `TKX Check — Compact 1-line-per-error bridge over native compilers/linters
+Auto-detects: tsc, node --check, ruff/py_compile, go vet, cargo check, php -l, cc, c++, javac, dotnet build
+Usage: tkx check [file|dir] [--lang <l>] [--limit 30] [--stats] [--json]`,
   };
 
   if (topic && specs[topic.toLowerCase()]) {
@@ -59,9 +69,10 @@ Commands:
   tkx outline <file|dir> [--lang <l>] [--stats] [--json]
   tkx read <file> <symbol> [--lang <l>] [--json]
   tkx patch <file> <symbol> [--mode replace|before|after|delete] [--in <f>] [--dry-run] [--stats]
-  tkx gen model [spec|file] --lang <l> [--variant <v>] [--out <file>] [--stats] [--json]
+  tkx gen model|test|api [spec|file] --lang <l> [--variant <v>] [--out <file>] [--stats] [--json]
+  tkx check [file|dir] [--lang <l>] [--limit N] [--stats] [--json]
   tkx bench <file> [--mode auto|json|table|logs|outline] [--json]
-  tkx spec [table|logs|ast|gen]
+  tkx spec [table|logs|ast|gen|check]
   tkx skills install [dir]
 Use stdin when [file] is omitted or "-".`;
 }

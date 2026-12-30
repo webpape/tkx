@@ -20,6 +20,23 @@ export {
   type GenerateOptions,
 } from './generators.js';
 
+export {
+  parseTestSpec,
+  genTestsFromSpec,
+  type TestGenTarget,
+  type TestParam,
+  type TestCase,
+  type TestSuiteDef,
+} from './test-gen.js';
+
+export {
+  parseApiSpec,
+  genApiFromSpec,
+  type ApiGenTarget,
+  type ApiRoute,
+  type ApiResourceDef,
+} from './api-gen.js';
+
 export function genFromSpec(spec: string, target: string, variant?: string): { target: GenTarget; models: ModelDef[]; code: string } {
   const resolved = resolveGenTarget(target);
   if (!resolved) {

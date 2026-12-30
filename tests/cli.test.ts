@@ -83,4 +83,22 @@ describe('tkx CLI end-to-end', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('runs gen test, gen api, and compact check via CLI', () => {
+    const testSpec = 'add(a:int, b:int)->int\n1, 2 => 3\n-1, 1 => 0\n';
+    const testOut = runCli(['gen', 'test', '--lang', 'py', '--json'], testSpec);
+    const parsedTest = JSON.parse(testOut);
+    expect(parsedTest.kind).toBe('test');
+    expect(parsedTest.code).toContain('@pytest.mark.parametrize');
+
+    const apiOut = runCli(['gen', 'api', 'Order /api/orders CRUD auth', '--lang', 'ts', '--json']);
+    const parsedApi = JSON.parse(apiOut);
+    expect(parsedApi.kind).toBe('api');
+    expect(parsedApi.code).toContain("router.get('/api/orders'");
+
+    const checkOut = runCli(['check', '.', '--json']);
+    const parsedCheck = JSON.parse(checkOut);
+    expect(parsedCheck.ok).toBe(true);
+    expect(parsedCheck.tool).toBe('tsc');
+  });
 });

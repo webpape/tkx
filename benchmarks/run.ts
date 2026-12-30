@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { formatMetrics, measureSavings, pack, countTokens } from '@tkx/core';
 import { outlineSource } from '@tkx/ast';
-import { genFromSpec } from '@tkx/gen';
+import { genApiFromSpec, genFromSpec, genTestsFromSpec } from '@tkx/gen';
 
 async function main() {
   console.log('=== TKX Real BPE Benchmarks (o200k_base) ===\n');
@@ -68,7 +68,22 @@ async function main() {
   const zod = genFromSpec(spec, 'ts', 'zod');
   console.log(formatMetrics(measureSavings(zod.code, spec), 'gen:ts+zod'));
 
-  // 6. Skill overhead check
+  // 6. gen test & gen api (output compression)
+  const testSpec = `add(a:int, b:int)->int\npos | 1, 2 => 3\nneg | -5, 5 => 0\nzero | 0, 0 => 0\nbig | 100, 250 => 350`;
+  console.log('\n--- gen test (output tokens saved) ---');
+  for (const lang of ['ts', 'py', 'go', 'php', 'java', 'cs'] as const) {
+    const { code } = genTestsFromSpec(testSpec, lang);
+    console.log(formatMetrics(measureSavings(code, testSpec), `test:${lang}`));
+  }
+
+  const apiSpec = `Order /api/orders CRUD auth\nInvoice /api/invoices [GET, GET/:id, POST]`;
+  console.log('\n--- gen api (output tokens saved) ---');
+  for (const lang of ['ts', 'py', 'go', 'php', 'java', 'cs', 'rs'] as const) {
+    const { code } = genApiFromSpec(apiSpec, lang);
+    console.log(formatMetrics(measureSavings(code, apiSpec), `api:${lang}`));
+  }
+
+  // 7. Skill overhead check
   const skillText = fs.readFileSync(path.resolve('skills/tkx/SKILL.md'), 'utf8');
   console.log(`\nSkill size (tax): ${countTokens(skillText)} tokens (${skillText.split('\n').length} lines)`);
 }

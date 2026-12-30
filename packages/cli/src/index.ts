@@ -10,7 +10,15 @@ import {
   type TokenizerEncoding,
 } from '../../core/src/index.js';
 import { detectLanguage, outlineSource, patchSymbol, readSymbol, type PatchAction } from '../../ast/src/index.js';
-import { genFromSpec } from '../../gen/src/index.js';
+import {
+  genApiFromSpec,
+  genFromSpec,
+  genTestsFromSpec,
+  resolveGenTarget,
+  type ApiGenTarget,
+  type TestGenTarget,
+} from '../../gen/src/index.js';
+import { runCompactCheck } from './check.js';
 import { getSpec, installSkill } from './skills.js';
 
 const IGNORE_DIRS = new Set([
@@ -333,49 +341,102 @@ async function main(): Promise<void> {
 
   if (command === 'gen') {
     const [kind, specOrFile] = positionals;
-    if (kind !== 'model') {
-      throw new Error('Usage: tkx gen model [spec|file] --lang <ts|js|py|java|cs|go|rs|php|sql|c|cpp> [--variant <v>] [--out <file>] [--stats]');
+    if (kind !== 'model' && kind !== 'test' && kind !== 'api') {
+      throw new Error('Usage: tkx gen model|test|api [spec|file] --lang <l> [--variant <v>] [--out <file>] [--stats]');
     }
-    const target = typeof flags.lang === 'string' ? flags.lang : '';
-    if (!target) {
+    const rawTarget = typeof flags.lang === 'string' ? flags.lang : '';
+    if (!rawTarget) {
       throw new Error('Missing --lang <ts|js|py|java|cs|go|rs|php|sql|c|cpp>');
     }
     let spec: string;
     if (!specOrFile || specOrFile === '-') {
       spec = fs.readFileSync(0, 'utf8');
-    } else if (!specOrFile.includes('{') && fs.existsSync(path.resolve(specOrFile))) {
+    } else if (!specOrFile.includes('{') && !specOrFile.includes('=>') && !specOrFile.includes('/') && fs.existsSync(path.resolve(specOrFile))) {
+      spec = fs.readFileSync(path.resolve(specOrFile), 'utf8');
+    } else if (fs.existsSync(path.resolve(specOrFile)) && fs.statSync(path.resolve(specOrFile)).isFile()) {
       spec = fs.readFileSync(path.resolve(specOrFile), 'utf8');
     } else {
       spec = specOrFile;
     }
 
     const variant = typeof flags.variant === 'string' ? flags.variant : undefined;
-    const res = genFromSpec(spec, target, variant);
-    const metrics = measureSavings(res.code, spec.trim(), encoding);
+    let resolvedTarget: string;
+    let code: string;
+    let count = 0;
+
+    if (kind === 'model') {
+      const res = genFromSpec(spec, rawTarget, variant);
+      resolvedTarget = res.target;
+      code = res.code;
+      count = res.models.length;
+    } else if (kind === 'test') {
+      const t = resolveGenTarget(rawTarget);
+      if (!t || t === 'sql') {
+        throw new Error(`Unsupported test target "${rawTarget}". Use: ts, js, py, go, java, cs, rs, php, c, cpp`);
+      }
+      const res = genTestsFromSpec(spec, t as TestGenTarget);
+      resolvedTarget = t;
+      code = res.code;
+      count = res.suites.length;
+    } else {
+      const t = resolveGenTarget(rawTarget);
+      if (!t || t === 'sql' || t === 'c' || t === 'cpp') {
+        throw new Error(`Unsupported api target "${rawTarget}". Use: ts, js, py, go, java, cs, rs, php`);
+      }
+      const res = genApiFromSpec(spec, t as ApiGenTarget);
+      resolvedTarget = t;
+      code = res.code;
+      count = res.resources.length;
+    }
+
+    const metrics = measureSavings(code, spec.trim(), encoding);
 
     if (typeof flags.out === 'string') {
       const outPath = path.resolve(flags.out);
       fs.mkdirSync(path.dirname(outPath), { recursive: true });
-      fs.writeFileSync(outPath, `${res.code}\n`, 'utf8');
+      fs.writeFileSync(outPath, `${code}\n`, 'utf8');
       if (asJson) {
-        printJson({ target: res.target, out: flags.out, models: res.models.length, metrics });
+        printJson({ kind, target: resolvedTarget, out: flags.out, count, metrics });
       } else {
-        process.stdout.write(`Generated ${res.models.length} model(s) → ${flags.out}\n`);
+        process.stdout.write(`Generated ${count} ${kind}(s) → ${flags.out}\n`);
         if (showStats) {
-          process.stderr.write(`${formatMetrics(metrics, `gen:${res.target} (output code→spec)`)}\n`);
+          process.stderr.write(`${formatMetrics(metrics, `gen ${kind}:${resolvedTarget} (output code→spec)`)}\n`);
         }
       }
       return;
     }
 
     if (asJson) {
-      printJson({ target: res.target, models: res.models.length, metrics, code: res.code });
+      printJson({ kind, target: resolvedTarget, count, metrics, code });
     } else {
-      process.stdout.write(`${res.code}\n`);
+      process.stdout.write(`${code}\n`);
       if (showStats) {
-        process.stderr.write(`${formatMetrics(metrics, `gen:${res.target} (output code→spec)`)}\n`);
+        process.stderr.write(`${formatMetrics(metrics, `gen ${kind}:${resolvedTarget} (output code→spec)`)}\n`);
       }
     }
+    return;
+  }
+
+  if (command === 'check') {
+    const target = positionals[0] ?? '.';
+    const explicitLang = typeof flags.lang === 'string' ? flags.lang : undefined;
+    const limit = flags.limit ? Number(flags.limit) : undefined;
+    const res = runCompactCheck(target, {
+      lang: explicitLang,
+      limit: Number.isFinite(limit) ? limit : undefined,
+      encoding,
+    });
+
+    if (asJson) {
+      printJson(res);
+    } else {
+      process.stdout.write(`${res.formatted}\n`);
+      if (showStats && !res.ok && res.available) {
+        process.stderr.write(`${formatMetrics(res.metrics, `check (${res.tool})`)}\n`);
+      }
+    }
+    if (!res.available) process.exitCode = 2;
+    else if (!res.ok) process.exitCode = 1;
     return;
   }
 

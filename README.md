@@ -7,7 +7,11 @@ Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired 
 - **Lossless JSON compression (`pack` / `unpack`)**: turns repeated JSON object arrays into compact CSV-like `@tkx:v1` tables (and supports nested `@t(N)[...]` tables inside JSON API responses). Automatically falls back to minified JSON if packing doesn't save real `o200k_base` tokens.
 - **Lossy log deduplication (`pack --mode logs`)**: strips ANSI codes, normalizes timestamps/UUIDs/hex/request IDs/durations, drops noisy vendor stack frames, and groups duplicates (`x42 ...`).
 - **AST `outline`, `read` & `patch` (Top 10+ languages)**: powered by pure-WASM `web-tree-sitter` (zero native builds) for TypeScript/TSX, JavaScript, Python, Java, C#, C, C++, Go, Rust, PHP, plus SQL DDL outlining. Edit a single symbol without repeating surrounding file context.
-- **Cross-language model generator (`gen model`)**: one compact schema generates idiomatic code across all 11 targets (`ts` / `--variant zod`, `js` JSDoc, `py` Pydantic / `--variant dataclass`, `java` record, `cs` sealed record, `go` struct, `rs` serde struct, `php` readonly class, `sql` DDL, `c` struct, `cpp` struct).
+- **Cross-language generators (`gen model|test|api`)**:
+  - `gen model`: one compact schema → idiomatic code across 11 targets (`ts` / `--variant zod`, `js` JSDoc, `py` Pydantic / `--variant dataclass`, `java` record, `cs` sealed record, `go` struct, `rs` serde struct, `php` readonly class, `sql` DDL, `c` struct, `cpp` struct).
+  - `gen test`: compact `args => expected` tables → Vitest, pytest, Go `t.Run`, PHPUnit, JUnit 5, xUnit, Rust, C/C++.
+  - `gen api`: `Order /api/orders CRUD auth` → Express, FastAPI, Go `ServeMux`, Laravel, Spring, ASP.NET Minimal API, Axum.
+- **Compact error bridge (`check`)**: runs native checkers (`tsc`, `node --check`, `ruff`/`py_compile`, `go vet`, `cargo check`, `php -l`, `cc`, `c++`, `javac`, `dotnet build`) and emits deduplicated 1-line-per-error output.
 - **Real BPE benchmarks (`bench`)**: measures exact token counts with `gpt-tokenizer` (`o200k_base` / `cl100k_base`).
 - **Agent Skill (`skills/tkx/SKILL.md`)**: ultra-compact guide installable via `tkx skills install [dir]`.
 
