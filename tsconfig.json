@@ -16,5 +16,5 @@
       "@tkx/gen": ["./packages/gen/src/index.ts"]
     }
   },
-  "include": ["packages/*/src/**/*.ts", "tests/**/*.ts", "benchmarks/**/*.ts"]
+  "include": ["packages/*/src/**/*.ts", "tests/**/*.ts", "benchmarks/**/*.ts", "scripts/**/*.ts"]
 }

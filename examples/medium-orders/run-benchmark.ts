@@ -402,6 +402,10 @@ async function main(): Promise<void> {
 
 Toutes les mesures ci-dessous sont calculées automatiquement avec **\`o200k_base\`** (\`gpt-tokenizer\`) par [\`examples/medium-orders/run-benchmark.ts\`](../examples/medium-orders/run-benchmark.ts).
 
+![Orders API full session token benchmark across 7 languages](assets/benchmark-session.svg)
+
+![Token savings breakdown by workflow phase](assets/benchmark-breakdown.svg)
+
 ## 1. Le projet exemple (même prompt, 7 stacks)
 
 Voir le cahier des charges complet : [\`examples/medium-orders/PROMPT.md\`](../examples/medium-orders/PROMPT.md).

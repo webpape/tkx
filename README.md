@@ -21,6 +21,10 @@ Full methodology, generated projects, follow-up modifications, and `SKILL.md` ov
 - Report: [docs/BENCHMARK.md](docs/BENCHMARK.md)
 - Shared prompt & fixtures: [examples/medium-orders/PROMPT.md](examples/medium-orders/PROMPT.md)
 
+![Orders API full session token benchmark across 7 languages](docs/assets/benchmark-session.svg)
+
+![Token savings breakdown by workflow phase](docs/assets/benchmark-breakdown.svg)
+
 | Stack | Classic session | `tkx` session (skill included) | Net savings |
 |---|---:|---:|---:|
 | Go (ServeMux + `t.Run`) | 9 189 | 2 996 | **-67.4 %** |
@@ -39,6 +43,7 @@ yarn test
 yarn typecheck
 yarn bench
 yarn bench:medium
+yarn bench:charts
 ```
 
 ### Usage examples
