@@ -1,0 +1,18 @@
+# TKX — Token eXpression
+
+> Universal CLI & Agent Skill to reduce LLM input/output tokens: lossless tabular JSON (`pack`/`unpack`), log deduplication, `tree-sitter` AST `outline`/`read` across the top 10 languages, and real `o200k_base` BPE benchmarks.
+
+## Commands
+- `tkx pack [file] [--mode auto|json|table|logs|text] [--stats] [--json]`
+- `tkx unpack [file] [--minify]`
+- `tkx outline <file|dir> [--lang <l>] [--stats] [--json]`
+- `tkx read <file> <symbol> [--lang <l>] [--json]`
+- `tkx bench <file> [--mode auto|json|table|logs|outline] [--json]`
+- `tkx spec [table|logs|ast]`
+- `tkx skills install [dir]`
+
+## Supported Languages (AST)
+TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL.
+
+## Skill
+- [skills/tkx/SKILL.md](skills/tkx/SKILL.md)

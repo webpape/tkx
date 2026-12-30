@@ -1,0 +1,41 @@
+{
+  "name": "tkx",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "TKX (Token eXpression) — Universal CLI & Agent Skill for reducing LLM input/output tokens (tabular pack/unpack, log dedup, AST outline/read for the top 10 languages, real BPE benchmarks).",
+  "homepage": "https://github.com/webpape/tkx#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/webpape/tkx.git"
+  },
+  "bugs": {
+    "url": "https://github.com/webpape/tkx/issues"
+  },
+  "bin": {
+    "tkx": "./dist/packages/cli/src/index.js"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "tkx": "tsx packages/cli/src/index.ts",
+    "bench": "tsx benchmarks/run.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "gpt-tokenizer": "^2.9.0",
+    "tree-sitter-wasms": "0.1.13",
+    "web-tree-sitter": "0.24.7"
+  }
+}

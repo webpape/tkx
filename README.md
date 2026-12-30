@@ -1,0 +1,60 @@
+# tkx — Token eXpression
+
+Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired by the MTRX agent-first methodology.
+
+## What it does
+
+- **Lossless JSON compression (`pack` / `unpack`)**: turns repeated JSON object arrays into compact CSV-like `@tkx:v1` tables (and supports nested `@t(N)[...]` tables inside JSON API responses). Automatically falls back to minified JSON if packing doesn't save real `o200k_base` tokens.
+- **Lossy log deduplication (`pack --mode logs`)**: strips ANSI codes, normalizes timestamps/UUIDs/hex/request IDs/durations, drops noisy vendor stack frames, and groups duplicates (`x42 ...`).
+- **AST `outline` & `read` (Top 10+ languages)**: powered by pure-WASM `web-tree-sitter` (zero native builds) for TypeScript/TSX, JavaScript, Python, Java, C#, C, C++, Go, Rust, PHP, plus SQL DDL outlining.
+- **Real BPE benchmarks (`bench`)**: measures exact token counts with `gpt-tokenizer` (`o200k_base` / `cl100k_base`).
+- **Agent Skill (`skills/tkx/SKILL.md`)**: ultra-compact guide installable via `tkx skills install [dir]`.
+
+## Quick start
+
+```bash
+yarn install
+yarn test
+yarn typecheck
+yarn bench
+```
+
+### Usage examples
+
+```bash
+# Compress a JSON API response (lossless)
+yarn tkx pack response.json --stats
+
+# Restore standard JSON
+yarn tkx unpack packed.tkx
+
+# Deduplicate noisy application logs
+yarn tkx pack app.log --mode logs --limit 30 --stats
+
+# Inspect file or directory architecture without function bodies
+yarn tkx outline src/ --stats
+
+# Read only one symbol
+yarn tkx read src/orders.ts OrderService.create
+
+# Install the AI skill into another repo
+yarn tkx skills install /path/to/repo
+```
+
+## Tabular format (`@tkx:v1`)
+
+```text
+@tkx:v1 table(2)[id,client,amt,status]
+1,Ana Roy,120,Paid
+2,Leo Cyr,80,Pending
+```
+
+Embedded in a JSON envelope:
+
+```text
+@tkx:v1 json
+{"ok":true,"total":2,"data":@t(2)[id,client,amt,status]
+1,Ana Roy,120,Paid
+2,Leo Cyr,80,Pending
+}
+```
