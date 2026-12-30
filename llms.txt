@@ -1,17 +1,19 @@
 # TKX — Token eXpression
 
-> Universal CLI & Agent Skill to reduce LLM input/output tokens: lossless tabular JSON (`pack`/`unpack`), log deduplication, `tree-sitter` AST `outline`/`read` across the top 10 languages, and real `o200k_base` BPE benchmarks.
+> Universal CLI & Agent Skill to reduce LLM input/output tokens: lossless tabular JSON (`pack`/`unpack`), log deduplication, `tree-sitter` AST `outline`/`read`/`patch` across the top 10+ languages, cross-language `gen model`, and real `o200k_base` BPE benchmarks.
 
 ## Commands
 - `tkx pack [file] [--mode auto|json|table|logs|text] [--stats] [--json]`
 - `tkx unpack [file] [--minify]`
 - `tkx outline <file|dir> [--lang <l>] [--stats] [--json]`
 - `tkx read <file> <symbol> [--lang <l>] [--json]`
+- `tkx patch <file> <symbol> [--mode replace|before|after|delete] [--in <f>] [--dry-run] [--stats]`
+- `tkx gen model [spec|file] --lang <ts|js|py|java|cs|go|rs|php|sql|c|cpp> [--variant <v>] [--out <file>] [--stats]`
 - `tkx bench <file> [--mode auto|json|table|logs|outline] [--json]`
-- `tkx spec [table|logs|ast]`
+- `tkx spec [table|logs|ast|gen]`
 - `tkx skills install [dir]`
 
-## Supported Languages (AST)
+## Supported Languages
 TypeScript/TSX, JavaScript/JSX, Python, Java, C#, C, C++, Go, Rust, PHP, SQL.
 
 ## Skill

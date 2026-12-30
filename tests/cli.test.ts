@@ -62,4 +62,25 @@ describe('tkx CLI end-to-end', () => {
     expect(parsed.metrics.encoding).toBe('o200k_base');
     expect(parsed.metrics.savingsPct).toBeGreaterThan(60);
   });
+
+  it('runs gen model and patch via CLI end-to-end', () => {
+    const spec = 'User{id:int!,email:str!,role:"admin"|"user"="user"}';
+    const raw = runCli(['gen', 'model', spec, '--lang', 'go', '--json']);
+    const parsed = JSON.parse(raw);
+    expect(parsed.target).toBe('go');
+    expect(parsed.code).toContain('type User struct');
+    expect(parsed.metrics.savingsPct).toBeGreaterThan(50);
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tkx-patch-test-'));
+    try {
+      const target = path.join(tmpDir, 'math.ts');
+      fs.writeFileSync(target, 'export function a() {\n  return 1;\n}\nexport function b() {\n  return 2;\n}\n', 'utf8');
+      runCli(['patch', target, 'b', '--mode', 'replace'], 'export function b() {\n  return 99;\n}');
+      const updated = fs.readFileSync(target, 'utf8');
+      expect(updated).toContain('return 1;');
+      expect(updated).toContain('return 99;');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

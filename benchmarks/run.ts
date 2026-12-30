@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { formatMetrics, measureSavings, pack, countTokens } from '@tkx/core';
 import { outlineSource } from '@tkx/ast';
+import { genFromSpec } from '@tkx/gen';
 
 async function main() {
   console.log('=== TKX Real BPE Benchmarks (o200k_base) ===\n');
@@ -57,7 +58,17 @@ async function main() {
     console.log(formatMetrics(measureSavings(src, outlined.formatted), `AST outline ${rel}`));
   }
 
-  // 5. Skill overhead check
+  // 5. Cross-language gen model (output compression: code tokens -> spec tokens)
+  const spec = 'Order{id:int!,client:str!,email:str?,amt:num!,currency:str="CAD",status:"Paid"|"Pending"|"Refunded"="Pending",tags:str[]=[],note:str?=null}';
+  console.log('\n--- gen model (output tokens saved vs writing target directly) ---');
+  for (const lang of ['ts', 'py', 'java', 'cs', 'go', 'rs', 'php', 'sql', 'c', 'cpp'] as const) {
+    const { code } = genFromSpec(spec, lang);
+    console.log(formatMetrics(measureSavings(code, spec), `gen:${lang}`));
+  }
+  const zod = genFromSpec(spec, 'ts', 'zod');
+  console.log(formatMetrics(measureSavings(zod.code, spec), 'gen:ts+zod'));
+
+  // 6. Skill overhead check
   const skillText = fs.readFileSync(path.resolve('skills/tkx/SKILL.md'), 'utf8');
   console.log(`\nSkill size (tax): ${countTokens(skillText)} tokens (${skillText.split('\n').length} lines)`);
 }

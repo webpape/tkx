@@ -17,3 +17,5 @@ export {
 } from './outline.js';
 
 export { readSymbol, type ReadSymbolResult } from './read.js';
+
+export { patchSymbol, type PatchAction, type PatchResult } from './patch.js';

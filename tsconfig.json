@@ -12,7 +12,8 @@
     "noEmit": true,
     "paths": {
       "@tkx/core": ["./packages/core/src/index.ts"],
-      "@tkx/ast": ["./packages/ast/src/index.ts"]
+      "@tkx/ast": ["./packages/ast/src/index.ts"],
+      "@tkx/gen": ["./packages/gen/src/index.ts"]
     }
   },
   "include": ["packages/*/src/**/*.ts", "tests/**/*.ts", "benchmarks/**/*.ts"]

@@ -9,7 +9,8 @@ import {
   type PackMode,
   type TokenizerEncoding,
 } from '../../core/src/index.js';
-import { detectLanguage, outlineSource, readSymbol } from '../../ast/src/index.js';
+import { detectLanguage, outlineSource, patchSymbol, readSymbol, type PatchAction } from '../../ast/src/index.js';
+import { genFromSpec } from '../../gen/src/index.js';
 import { getSpec, installSkill } from './skills.js';
 
 const IGNORE_DIRS = new Set([
@@ -56,7 +57,10 @@ function parseArgs(argv: string[]): ParsedArgs {
             key === 'lang' ||
             key === 'limit' ||
             key === 'enc' ||
-            key === 'encoding'
+            key === 'encoding' ||
+            key === 'in' ||
+            key === 'out' ||
+            key === 'variant'
           ) {
             flags[key] = next;
             i++;
@@ -264,6 +268,114 @@ async function main(): Promise<void> {
       process.stdout.write(`${res.formatted}\n`);
     }
     if (!res.found) process.exitCode = 1;
+    return;
+  }
+
+  if (command === 'patch') {
+    const [file, symbol] = positionals;
+    if (!file || !symbol) {
+      throw new Error('Usage: tkx patch <file> <symbol> [--mode replace|before|after|delete] [--in <f>] [--dry-run] [--stats]');
+    }
+    const action = (typeof flags.mode === 'string' ? flags.mode : 'replace') as PatchAction;
+    if (!['replace', 'before', 'after', 'delete'].includes(action)) {
+      throw new Error(`Invalid --mode "${action}". Use: replace, before, after, delete`);
+    }
+    const explicitLang = typeof flags.lang === 'string' ? flags.lang : undefined;
+    const lang = detectLanguage(file, explicitLang);
+    if (!lang) throw new Error(`Unsupported language for ${file} (pass --lang <l>)`);
+
+    const abs = path.resolve(file);
+    const source = fs.readFileSync(abs, 'utf8');
+    let content = '';
+    if (action !== 'delete') {
+      if (typeof flags.in === 'string') {
+        content = fs.readFileSync(path.resolve(flags.in), 'utf8');
+      } else {
+        content = fs.readFileSync(0, 'utf8');
+      }
+    }
+
+    const res = await patchSymbol(source, symbol, lang, { action, content, file });
+    if (!res.found) {
+      if (asJson) printJson(res);
+      else process.stderr.write(`${res.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
+
+    const dryRun = Boolean(flags['dry-run']);
+    if (!dryRun) {
+      fs.writeFileSync(abs, res.output, 'utf8');
+    }
+
+    // Savings: emitting just the patch content vs re-emitting the entire file.
+    const metrics = measureSavings(source, content, encoding);
+    if (asJson) {
+      printJson({
+        file,
+        symbol: res.symbol?.qualifiedName,
+        action,
+        dryRun,
+        changed: res.changed,
+        removedLines: res.removedLines,
+        addedLines: res.addedLines,
+        message: res.message,
+        outputMetrics: metrics,
+      });
+    } else {
+      process.stdout.write(`${dryRun ? '[dry-run] ' : ''}${res.message}\n`);
+      if (showStats) {
+        process.stderr.write(`${formatMetrics(metrics, 'patch vs full-file rewrite')}\n`);
+      }
+    }
+    return;
+  }
+
+  if (command === 'gen') {
+    const [kind, specOrFile] = positionals;
+    if (kind !== 'model') {
+      throw new Error('Usage: tkx gen model [spec|file] --lang <ts|js|py|java|cs|go|rs|php|sql|c|cpp> [--variant <v>] [--out <file>] [--stats]');
+    }
+    const target = typeof flags.lang === 'string' ? flags.lang : '';
+    if (!target) {
+      throw new Error('Missing --lang <ts|js|py|java|cs|go|rs|php|sql|c|cpp>');
+    }
+    let spec: string;
+    if (!specOrFile || specOrFile === '-') {
+      spec = fs.readFileSync(0, 'utf8');
+    } else if (!specOrFile.includes('{') && fs.existsSync(path.resolve(specOrFile))) {
+      spec = fs.readFileSync(path.resolve(specOrFile), 'utf8');
+    } else {
+      spec = specOrFile;
+    }
+
+    const variant = typeof flags.variant === 'string' ? flags.variant : undefined;
+    const res = genFromSpec(spec, target, variant);
+    const metrics = measureSavings(res.code, spec.trim(), encoding);
+
+    if (typeof flags.out === 'string') {
+      const outPath = path.resolve(flags.out);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, `${res.code}\n`, 'utf8');
+      if (asJson) {
+        printJson({ target: res.target, out: flags.out, models: res.models.length, metrics });
+      } else {
+        process.stdout.write(`Generated ${res.models.length} model(s) → ${flags.out}\n`);
+        if (showStats) {
+          process.stderr.write(`${formatMetrics(metrics, `gen:${res.target} (output code→spec)`)}\n`);
+        }
+      }
+      return;
+    }
+
+    if (asJson) {
+      printJson({ target: res.target, models: res.models.length, metrics, code: res.code });
+    } else {
+      process.stdout.write(`${res.code}\n`);
+      if (showStats) {
+        process.stderr.write(`${formatMetrics(metrics, `gen:${res.target} (output code→spec)`)}\n`);
+      }
+    }
     return;
   }
 

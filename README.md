@@ -6,7 +6,8 @@ Universal **CLI + Agent Skill** to reduce LLM input and output tokens, inspired 
 
 - **Lossless JSON compression (`pack` / `unpack`)**: turns repeated JSON object arrays into compact CSV-like `@tkx:v1` tables (and supports nested `@t(N)[...]` tables inside JSON API responses). Automatically falls back to minified JSON if packing doesn't save real `o200k_base` tokens.
 - **Lossy log deduplication (`pack --mode logs`)**: strips ANSI codes, normalizes timestamps/UUIDs/hex/request IDs/durations, drops noisy vendor stack frames, and groups duplicates (`x42 ...`).
-- **AST `outline` & `read` (Top 10+ languages)**: powered by pure-WASM `web-tree-sitter` (zero native builds) for TypeScript/TSX, JavaScript, Python, Java, C#, C, C++, Go, Rust, PHP, plus SQL DDL outlining.
+- **AST `outline`, `read` & `patch` (Top 10+ languages)**: powered by pure-WASM `web-tree-sitter` (zero native builds) for TypeScript/TSX, JavaScript, Python, Java, C#, C, C++, Go, Rust, PHP, plus SQL DDL outlining. Edit a single symbol without repeating surrounding file context.
+- **Cross-language model generator (`gen model`)**: one compact schema generates idiomatic code across all 11 targets (`ts` / `--variant zod`, `js` JSDoc, `py` Pydantic / `--variant dataclass`, `java` record, `cs` sealed record, `go` struct, `rs` serde struct, `php` readonly class, `sql` DDL, `c` struct, `cpp` struct).
 - **Real BPE benchmarks (`bench`)**: measures exact token counts with `gpt-tokenizer` (`o200k_base` / `cl100k_base`).
 - **Agent Skill (`skills/tkx/SKILL.md`)**: ultra-compact guide installable via `tkx skills install [dir]`.
 

@@ -38,7 +38,14 @@ Groups identical lines with xN count; strips ANSI and vendor stack frames by def
 Flags: --limit N (top patterns), --keep-time (retain first..last HH:MM:SS).`,
     ast: `TKX AST — Top 10 languages (ts/tsx/js, py, java, cs, c, cpp, go, rs, php, sql)
 tkx outline <file|dir>       Signatures + line ranges (L12-L48), no function bodies
-tkx read <file> <symbol>     Exact numbered lines for one symbol (e.g. OrderService.create)`,
+tkx read <file> <symbol>     Exact numbered lines for one symbol (e.g. OrderService.create)
+tkx patch <file> <symbol>    Replace/insert/delete a symbol via stdin or --in <f>
+                             Flags: --mode replace|before|after|delete, --dry-run, --stats`,
+    gen: `TKX Gen — One compact model spec -> 11 languages
+Syntax:  Order{id:int!,client:str!,amt:num!,status:"Paid"|"Pending"="Pending",note:str?,tags:str[]}
+Types:   int, long, num, str, bool, date, datetime, uuid, json, T[], "A"|"B", OtherModel
+Flags:   --lang ts|js|py|java|cs|go|rs|php|sql|c|cpp  [--variant zod|dataclass] [--out <file>] [--stats]
+Example: echo 'User{id:int!,email:str!,role:"admin"|"user"="user"}' | tkx gen model --lang py`,
   };
 
   if (topic && specs[topic.toLowerCase()]) {
@@ -51,8 +58,10 @@ Commands:
   tkx unpack [file] [--minify]
   tkx outline <file|dir> [--lang <l>] [--stats] [--json]
   tkx read <file> <symbol> [--lang <l>] [--json]
+  tkx patch <file> <symbol> [--mode replace|before|after|delete] [--in <f>] [--dry-run] [--stats]
+  tkx gen model [spec|file] --lang <l> [--variant <v>] [--out <file>] [--stats] [--json]
   tkx bench <file> [--mode auto|json|table|logs|outline] [--json]
-  tkx spec [table|logs|ast]
+  tkx spec [table|logs|ast|gen]
   tkx skills install [dir]
 Use stdin when [file] is omitted or "-".`;
 }

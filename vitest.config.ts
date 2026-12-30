@@ -6,6 +6,7 @@ export default defineConfig({
     alias: {
       '@tkx/core': path.resolve(__dirname, 'packages/core/src/index.ts'),
       '@tkx/ast': path.resolve(__dirname, 'packages/ast/src/index.ts'),
+      '@tkx/gen': path.resolve(__dirname, 'packages/gen/src/index.ts'),
     },
   },
   test: {
